@@ -131,3 +131,16 @@ export const enterContentOfFile = (currentContent = '') => [
     default: currentContent,
   },
 ];
+
+// ==================== Student Repo =======================
+
+export const enterNameOfStudentRepo = [
+  {
+    type: 'input',
+    name: 'studentRepo',
+    message: 'Please enter the name of the repository.\n',
+    validate: (input: string) =>
+      /^[A-Za-z0-9._-]{1,100}$/.test(input) ||
+      'Only letters, numbers, "-", "_" and "." are allowed (no spaces).',
+  },
+];

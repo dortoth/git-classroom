@@ -56,14 +56,14 @@ export class MainMenu {
             type: 'select',
             name: 'organization',
             message: 'Select a Classroom:',
-            choices: data.map((classroom: { login: string; url: string }) => ({
-              name: `${classroom.login} (${classroom.url})`,
+            choices: data.map((classroom: { login: string }) => ({
+              name: `${classroom.login} (https://github.com/${classroom.login})`,
               value: classroom.login,
             })),
           },
         ])
         .then(async (answer) => {
-          platform.classroomUrl = answer['organization'];
+          platform.owner = answer['organization'];
           await this.openClassroomMenu(platform);
         });
     } else {
@@ -88,7 +88,7 @@ export class MainMenu {
           },
           {
             name: 'Manage Repository for Student',
-            value: () => this.openStudentRepositoryMenu(platform),
+            value: () => this.studentRepository.openStudentRepositoryMenu(platform),
           },
           { name: 'Exit the application', value: () => this.exitApplication() },
         ]),
@@ -97,26 +97,6 @@ export class MainMenu {
       .catch((error) => {
         this.utils.logError(error);
       });
-  }
-
-  async openStudentRepositoryMenu(platform: IPlatform) {
-    console.clear();
-    //List of Students laden
-    await util.inquirer
-      .prompt(
-        iP.actionMenu([
-          {
-            name: 'Create a new Repository for a Student out of a Template Repository',
-            value: () => this.studentRepository.createARepoForAStudent(),
-          },
-          {
-            name: 'Create a pull request for a repository of a student',
-            value: () => this.studentRepository.createPullRequestForRepo(),
-          },
-          { name: 'Return to Classroom Menu', value: () => this.openClassroomMenu(platform) },
-        ]),
-      )
-      .then((answer) => answer['action']());
   }
 
   private exitApplication() {

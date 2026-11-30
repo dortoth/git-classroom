@@ -83,17 +83,41 @@ export class ManageMembersMenu {
 
   private async removeClassroomMember(platform: IPlatform) {
     console.clear();
-    const userAnswer = await util.inquirer.prompt(iP.usernameOfDeletedUser);
-    const usernames = userAnswer['username'].split(',').map((u: string) => u.trim());
+    let users: { name: string; role: string }[];
+    try {
+      const [members, admins] = await this.hubService.listOrgaMembers(platform);
+      users = [...members, ...admins];
+    } catch (error) {
+      this.utils.logError(error);
+      await this.returnOrExit(platform);
+      return;
+    }
 
-    for (const username of usernames) {
+    if (users.length === 0) {
+      console.log('Sorry, there are no members in your organisation.');
+      await this.returnOrExit(platform);
+      return;
+    }
+
+    const { deleteUsers } = await util.inquirer.prompt<{ deleteUsers: string[] }>([
+      {
+        type: 'checkbox',
+        name: 'deleteUsers',
+        message: 'Please select the user(s) you want to remove. (Space = select, Enter = confirm)',
+        choices: users.map((u) => u.name),
+      },
+    ]);
+
+    for (const username of deleteUsers) {
       try {
         await this.hubService.removeUserFromOrg(platform, username);
         console.log(`${username} was removed.`);
       } catch (error) {
         console.log(`Removing ${username} failed.`);
+        this.utils.logError(error);
       }
     }
+
     await this.returnOrExit(platform);
   }
 }

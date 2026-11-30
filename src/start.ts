@@ -14,7 +14,7 @@ const utils = new Utils();
 const hubService = new GitHubService();
 const labService = new GitLabService();
 const membersMenu = new ManageMembersMenu(hubService, labService, utils);
-const studentMenu = new StudentRepositoryMenu();
+const studentMenu = new StudentRepositoryMenu(utils, hubService, labService);
 const templateRepoMenu = new TemplateRepositoryMenu(hubService, utils);
 const menu = new MainMenu(
   utils,
@@ -26,6 +26,7 @@ const menu = new MainMenu(
 );
 membersMenu.setMainMenu(menu);
 templateRepoMenu.setMainMenu(menu);
+studentMenu.setMainMenu(menu);
 
 const login = new Login(
   hubService,

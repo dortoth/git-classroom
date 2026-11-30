@@ -1,7 +1,6 @@
 import axios, { type AxiosInstance } from 'axios';
 import { GITHUB_API_URL, GITHUB_LOGIN } from '../config/config.js';
 import type { IPlatform } from '../config/interfaces/platform.js';
-import { platform } from 'node:os';
 
 export class GitHubService {
   private api(token: string): AxiosInstance {
@@ -49,12 +48,12 @@ export class GitHubService {
     return res.data;
   }
 
-  private async getMembersByRole(
+  async getMembersByRole(
     platform: IPlatform,
     role: 'member' | 'admin',
   ): Promise<{ name: string; role: string }[]> {
     const res = await this.api(platform.token).get<{ login: string }[]>(
-      `/orgs/${platform.classroomUrl}/members`,
+      `/orgs/${platform.owner}/members`,
       { params: { per_page: 100, role } },
     );
 
@@ -69,20 +68,20 @@ export class GitHubService {
   }
 
   async createNewInvitation(platform: IPlatform, email: string, role: string) {
-    await this.api(platform.token).post(`/orgs/${platform.classroomUrl}/invitations`, {
+    await this.api(platform.token).post(`/orgs/${platform.owner}/invitations`, {
       email,
       role,
     });
   }
 
   async removeUserFromOrg(platform: IPlatform, username: string) {
-    await this.api(platform.token).delete(`/orgs/${platform.classroomUrl}/memberships/${username}`);
+    await this.api(platform.token).delete(`/orgs/${platform.owner}/memberships/${username}`);
   }
 
-  //Template Repository Menu
+  //-------------- Template Repo Menu  ------------------
 
   async createTemplateRepository(platform: IPlatform, repoName: string, isTemplate: boolean) {
-    const res = await this.api(platform.token).post(`/orgs/${platform.classroomUrl}/repos`, {
+    const res = await this.api(platform.token).post(`/orgs/${platform.owner}/repos`, {
       name: repoName,
       is_template: true,
       auto_init: isTemplate,
@@ -91,13 +90,13 @@ export class GitHubService {
   }
 
   async loadAllTemplateRepos(platform: IPlatform) {
-    const res = await this.api(platform.token).get(`/orgs/${platform.classroomUrl}/repos`);
+    const res = await this.api(platform.token).get(`/orgs/${platform.owner}/repos`);
     return res.data;
   }
 
   private contentsUrl(platform: IPlatform, repoName: string, path = '') {
     const cleanPath = path.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
-    return `/repos/${platform.classroomUrl}/${repoName}/contents/${cleanPath}`;
+    return `/repos/${platform.owner}/${repoName}/contents/${cleanPath}`;
   }
 
   async listAllContestOfRepo(platform: IPlatform, repoName: string, path = '') {
@@ -123,5 +122,41 @@ export class GitHubService {
       content: content,
       sha: sha,
     });
+  }
+
+  //-------------- Student Repository Menu ------------------
+  async createRepoFromTemplate(
+    platform: IPlatform,
+    templateRepo: { owner: string; repo: string },
+    nameOfNewRepo: string,
+  ) {
+    await this.api(platform.token).post(
+      `/repos/${templateRepo.owner}/${templateRepo.repo}/generate`,
+      { owner: platform.owner, name: nameOfNewRepo, private: true },
+    );
+  }
+
+  async getReferenceOfCreatedRepo(platform: IPlatform, repoName: string) {
+    const res = await this.api(platform.token).get(
+      `/repos/${platform.owner}/${repoName}/git/ref/heads/main`,
+    );
+    return res.data;
+  }
+
+  async createFeedbackBranch(platform: IPlatform, repoName: string, sha: string) {
+    await this.api(platform.token).post(`/repos/${platform.owner}/${repoName}/git/refs`, {
+      ref: 'refs/heads/feedback',
+      sha: sha,
+    });
+  }
+
+  async addStudentToRepo(platform: IPlatform, repoName: string, userName: string) {
+    await this.api(platform.token).put(
+      `/repos/${platform.owner}/${repoName}/collaborators/${userName}`,
+      {
+        username: userName,
+        permission: 'push',
+      },
+    );
   }
 }
