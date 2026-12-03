@@ -40,16 +40,9 @@ export class MainMenu {
       }
 
       if (data.length === 0) {
-        console.log('Sorry there exist no organization. Please add one!');
+        console.log('Sorry there exist no classroom. Please add one!');
         process.exit(1);
       }
-      //for gitlab
-      // else {
-      //
-      //   if (data.length === 0) {
-      //     console.log('Sorry there exist no group. Please add one!');
-      //     process.exit(1);
-      //   }
 
       console.clear();
       await util.inquirer
@@ -93,7 +86,7 @@ export class MainMenu {
           },
           { name: 'Exit the application', value: () => this.exitApplication() },
         ],
-        // Ctrl+C in the main menu closes the app
+
         () => this.exitApplication(),
         () => this.openClassroomMenu(platform),
       )
