@@ -1,7 +1,7 @@
 import type { IPlatform } from '../config/interfaces/platform.js';
 import type { GitHubService } from '../services/github-service.js';
 import type { GitLabService } from '../services/gitlab-service.js';
-import * as iP from '../utils/inquirer-prompts.js';
+import * as iP from '../utils/inquirer-methodes.js';
 import * as util from '../utils/utils.js';
 import type { ManageMembersMenu } from './manage-members-menu.js';
 import type { TemplateRepositoryMenu } from './template-repository-menu.js';
@@ -19,12 +19,14 @@ export class MainMenu {
 
   async openMainMenu(platform: IPlatform) {
     console.clear();
-    await util.inquirer.prompt(iP.loadClassrooms).then(async (answer) => {
-      if (answer['loadClassrooms'] !== true) {
-        process.exit(0);
-      }
-      await this.loadExistingClassrooms(platform);
-    });
+    await util.inquirer
+      .prompt(iP.confirm('loadClassrooms', 'Would you like to load your classrooms?'))
+      .then(async (answer) => {
+        if (answer['loadClassrooms'] !== true) {
+          process.exit(0);
+        }
+        await this.loadExistingClassrooms(platform);
+      });
   }
 
   async loadExistingClassrooms(platform: IPlatform) {
@@ -51,17 +53,16 @@ export class MainMenu {
 
       console.clear();
       await util.inquirer
-        .prompt([
-          {
-            type: 'select',
-            name: 'organization',
-            message: 'Select a Classroom:',
-            choices: data.map((classroom: { login: string }) => ({
+        .prompt(
+          iP.list(
+            'organization',
+            'Select a Classroom:',
+            data.map((classroom: { login: string }) => ({
               name: `${classroom.login} (https://github.com/${classroom.login})`,
               value: classroom.login,
             })),
-          },
-        ])
+          ),
+        )
         .then(async (answer) => {
           platform.owner = answer['organization'];
           await this.openClassroomMenu(platform);
@@ -75,9 +76,9 @@ export class MainMenu {
 
   async openClassroomMenu(platform: IPlatform) {
     console.clear();
-    await util.inquirer
-      .prompt(
-        iP.actionMenu([
+    await this.utils
+      .runActionMenu(
+        [
           {
             name: 'Manage classroom members',
             value: () => this.membersMenu.manageMembers(platform),
@@ -91,9 +92,11 @@ export class MainMenu {
             value: () => this.studentRepository.openStudentRepositoryMenu(platform),
           },
           { name: 'Exit the application', value: () => this.exitApplication() },
-        ]),
+        ],
+        // Ctrl+C in the main menu closes the app
+        () => this.exitApplication(),
+        () => this.openClassroomMenu(platform),
       )
-      .then((answer) => answer['action']())
       .catch((error) => {
         this.utils.logError(error);
       });

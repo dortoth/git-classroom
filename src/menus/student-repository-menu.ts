@@ -1,7 +1,7 @@
 import type { IPlatform } from '../config/interfaces/platform.js';
 import type { GitHubService } from '../services/github-service.js';
 import type { GitLabService } from '../services/gitlab-service.js';
-import * as iP from '../utils/inquirer-prompts.js';
+import * as iP from '../utils/inquirer-methodes.js';
 import * as util from '../utils/utils.js';
 import type { MainMenu } from './main-menu.js';
 import type { ManageMembersMenu } from './manage-members-menu.js';
@@ -21,31 +21,49 @@ export class StudentRepositoryMenu {
 
   async openStudentRepositoryMenu(platform: IPlatform) {
     console.clear();
-    await util.inquirer
-      .prompt(
-        iP.actionMenu([
-          {
-            name: 'Create a new Repository for a Student out of a Template Repository with a Feedback Branch',
-            value: () => this.createARepoForAStudent(platform),
-          },
-          {
-            name: 'Create a pull request for a repository of a student',
-            value: () => this.createPullRequestForRepo(platform),
-          },
-          {
-            name: 'Return to Classroom Menu',
-            value: () => this.mainMenu.openClassroomMenu(platform),
-          },
-        ]),
-      )
-      .then((answer) => answer['action']());
+    await this.utils.runActionMenu(
+      [
+        {
+          name: 'Create a new Repository for a Student\n     out of a Template Repository with a Feedback Branch',
+          value: () => this.confirmWhichKindOfExercise(platform),
+        },
+        {
+          name: 'Create a pull request for a repository of a student',
+          value: () => this.createPullRequestForRepo(platform),
+        },
+        {
+          name: 'Return to Classroom Menu',
+          value: () => this.mainMenu.openClassroomMenu(platform),
+        },
+      ],
+      () => this.mainMenu.openClassroomMenu(platform),
+      () => this.openStudentRepositoryMenu(platform),
+    );
   }
 
-  async createARepoForAStudent(platform: IPlatform) {
+  async confirmWhichKindOfExercise(platform: IPlatform) {
+    const kindOfExercise = await util.inquirer.prompt(
+      iP.list('typeOfExercise', 'Which kind of exercise is it?', [
+        { name: 'Individual work', value: 'individual' },
+        { name: 'Group work', value: 'group' },
+      ]),
+    );
+
+    await this.createARepoForAStudent(platform, kindOfExercise['typeOfExercise']);
+  }
+
+  async createARepoForAStudent(platform: IPlatform, mode: string) {
     console.clear();
     let users;
     try {
       const res = await this.hubService.getMembersByRole(platform, 'member');
+
+      if (res === null || res.length === 0) {
+        console.log('Sorry, there are no members in your organisation.');
+        await this.returnOrExit(platform);
+        return;
+      }
+
       users = res;
     } catch (error) {
       this.utils.logError(error);
@@ -53,97 +71,99 @@ export class StudentRepositoryMenu {
       return;
     }
 
-    if (users.length === 0) {
-      console.log('Sorry, there are no members in your organisation.');
-      await this.returnOrExit(platform);
-      return;
-    }
+    const selection = await this.askForTemplateAndName(platform);
+    if (selection === null) return;
+    const { template, baseName } = selection;
 
-    const { students } = await util.inquirer.prompt<{ students: string[] }>([
-      {
-        type: 'checkbox',
-        name: 'students',
-        message: 'Please select the student(s). (Space = select, Enter = confirm)',
-        choices: users.map((u) => u.name),
-      },
-    ]);
+    const { students } = await util.inquirer.prompt<{ students: string[] }>(
+      iP.checkbox(
+        'students',
+        'Please select the student(s). (Space = select, Enter = confirm)',
+        users.map((u) => u.name),
+      ),
+    );
 
-    if (students.length === 0) {
-      console.log('No student selected.');
-      await this.returnOrExit(platform);
-      return;
-    }
-
-    const repoName = await this.createRepoFromTempalteWithFeedback(platform);
-
-    for (const userName of students) {
-      try {
-        console.clear;
-        this.hubService.addStudentToRepo(platform, repoName, userName);
-        console.log('The repository for the student ' + userName + ' was sucessfully created.');
-      } catch (error) {
-        this.utils.logError(error);
-        await this.returnOrExit(platform);
-        return;
+    try {
+      if (mode === 'individual') {
+        for (const userName of students) {
+          const repoName = `${baseName}-${userName}`;
+          await this.createRepoFromTemplateWithFeedback(platform, template, repoName);
+          await this.hubService.addStudentToRepo(platform, repoName, userName);
+          console.log(`The repository ${repoName} for ${userName} was successfully created.`);
+        }
+      } else {
+        await this.createRepoFromTemplateWithFeedback(platform, template, baseName);
+        for (const userName of students) {
+          await this.hubService.addStudentToRepo(platform, baseName, userName);
+          console.log(`${userName} was added to the group repository ${baseName}.`);
+        }
       }
+    } catch (error) {
+      this.utils.logError(error);
     }
 
     await this.returnOrExit(platform);
   }
 
-  private async createRepoFromTempalteWithFeedback(platform: IPlatform): Promise<string> {
+  private async askForTemplateAndName(
+    platform: IPlatform,
+  ): Promise<{ template: { owner: string; repo: string }; baseName: string } | null> {
     console.clear();
     let data;
 
     try {
-      data = await this.hubService.loadAllTemplateRepos(platform);
+      data = await this.hubService.loadAllRepos(platform);
     } catch (error) {
       this.utils.logError(error);
       await this.returnOrExit(platform);
+      return null;
     }
 
     const allTemplates = await util.inquirer.prompt<{
       templateRepo: { owner: string; repo: string };
-    }>([
-      {
-        type: 'select',
-        name: 'templateRepo',
-        message: 'Please select a template for the repository',
-        choices: data
+    }>(
+      iP.list(
+        'templateRepo',
+        'Please select a template for the repository',
+        data
           .filter((repo: { is_template: boolean }) => repo.is_template)
           .map((repo: { name: string; owner: { login: string } }) => ({
             name: repo.name,
             value: { owner: repo.owner.login, repo: repo.name },
           })),
-      },
-    ]);
+      ),
+    );
 
-    const nameOfNewRepo = await util.inquirer.prompt(iP.enterNameOfStudentRepo);
+    const nameOfNewRepo = await util.inquirer.prompt(
+      iP.input(
+        'studentRepo',
+        'Please enter the name of the repository.\n',
+        (input: string) =>
+          /^[A-Za-z0-9._-]{1,100}$/.test(input) ||
+          'Only letters, numbers, "-", "_" and "." are allowed (no spaces).',
+      ),
+    );
 
+    return { template: allTemplates['templateRepo'], baseName: nameOfNewRepo['studentRepo'] };
+  }
+
+  private async createRepoFromTemplateWithFeedback(
+    platform: IPlatform,
+    template: { owner: string; repo: string },
+    repoName: string,
+  ): Promise<void> {
     try {
-      util.spinner.start('Creating repository...');
-      await this.hubService.createRepoFromTemplate(
-        platform,
-        allTemplates['templateRepo'],
-        nameOfNewRepo['studentRepo'],
-      );
+      util.spinner.start(`Creating repository ${repoName}...`);
+      await this.hubService.createRepoFromTemplate(platform, template, repoName);
 
       await this.utils.wait(3000);
 
-      const refOfRepo = await this.hubService.getReferenceOfCreatedRepo(
-        platform,
-        nameOfNewRepo['studentRepo'],
-      );
+      const refOfRepo = await this.hubService.getReferenceOfCreatedRepo(platform, repoName);
 
-      await this.hubService.createFeedbackBranch(
-        platform,
-        nameOfNewRepo['studentRepo'],
-        refOfRepo.object.sha,
-      );
-      util.spinner.succeed('Finished creating the repository...');
-
-      return nameOfNewRepo['studentRepo'];
+      await this.hubService.createFeedbackBranch(platform, repoName, refOfRepo.object.sha);
+      util.spinner.succeed(`Finished creating the repository ${repoName}.`);
     } catch (error) {
+      util.spinner.fail(`Failed to create the repository ${repoName}.`);
       if (util.isAxiosError(error)) {
         console.log(error.response?.status, error.response?.data);
       }
@@ -158,5 +178,57 @@ export class StudentRepositoryMenu {
     );
   }
 
-  async createPullRequestForRepo(platform: IPlatform) {}
+  async createPullRequestForRepo(platform: IPlatform) {
+    console.clear();
+    console.log(
+      'Please remember you can only create a pull request if there are changes in the repository.\nYou should create a pull request when the assignment is almost due or the submission has ended.',
+    );
+    let data;
+
+    try {
+      data = await this.hubService.loadAllRepos(platform);
+    } catch (error) {
+      this.utils.logError(error);
+      await this.returnOrExit(platform);
+      return;
+    }
+
+    const repoNames = data
+      .filter((repo: { is_template: boolean }) => repo.is_template === false)
+      .map((repo: { name: string }) => repo.name);
+
+    if (repoNames.length === 0) {
+      console.log('Sorry, there are no student repositories yet.');
+      await this.returnOrExit(platform);
+      return;
+    }
+
+    const { repos } = await util.inquirer.prompt<{ repos: string[] }>(
+      iP.checkbox(
+        'repos',
+        'Please select the repositories for the pull request (you can select more than one)',
+        repoNames,
+      ),
+    );
+
+    for (const repo of repos) {
+      try {
+        await this.hubService.createNewPullRequest(platform, repo);
+        console.log('The pull request for ' + repo + ' was successfully created.');
+      } catch (error) {
+        if (util.isAxiosError(error) && error.response?.status === 422) {
+          console.log(
+            'Sorry, there are no new commits on the main branch of ' +
+              repo +
+              ' yet - please wait until there are some.',
+          );
+        } else {
+          console.log('Creating the pull request for ' + repo + ' failed.');
+          this.utils.logError(error);
+        }
+      }
+    }
+
+    await this.returnOrExit(platform);
+  }
 }

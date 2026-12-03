@@ -3,7 +3,7 @@ import type { GitHubService } from '../services/github-service.js';
 import type { GitLabService } from '../services/gitlab-service.js';
 import type { MainMenu } from '../menus/main-menu.js';
 import { TokenManagement } from './token-management.js';
-import * as iP from '../utils/inquirer-prompts.js';
+import * as iP from '../utils/inquirer-methodes.js';
 import { GITHUB_LOGIN, GITLAB_LOGIN, KEYRING_SERVICE, PLATFORM_LOGINS } from '../config/config.js';
 import { Entry } from '@napi-rs/keyring';
 import type { ILogin } from '../config/interfaces/login.js';
@@ -55,7 +55,7 @@ export class Login {
 
   private continueProcess() {
     util.inquirer
-      .prompt(iP.continueQuestion)
+      .prompt(iP.input('proceed', 'Would you like to continue with the login? Press enter.'))
       .then(async () => {
         try {
           await this.loginProcess();
@@ -66,6 +66,7 @@ export class Login {
         }
       })
       .catch((error) => {
+        if (util.isPromptCancel(error)) return this.utils.exitApplication();
         this.utils.logError(error);
       });
   }
@@ -74,7 +75,13 @@ export class Login {
     console.clear();
 
     try {
-      const answer = await util.inquirer.prompt(iP.loginQuestion);
+      const answer = await util.inquirer.prompt(
+        iP.rawList('loginOptions', 'With which platform would you like to login?', [
+          { name: 'GitHub', value: 'GitHub' },
+          { name: 'GitLab', value: 'GitLab' },
+          { name: 'Nothing', value: 'Nothing' },
+        ]),
+      );
 
       const provider = answer['loginOptions'];
       const platformLogins = PLATFORM_LOGINS[provider];
@@ -94,6 +101,7 @@ export class Login {
         await this.loginGitHubOrLab(platformLogins);
       }
     } catch (error) {
+      if (util.isPromptCancel(error)) return this.utils.exitApplication();
       this.utils.logError(error);
     }
   }
@@ -140,12 +148,14 @@ export class Login {
       try {
         util.spinner.succeed('Login successful.');
         await this.menu.openMainMenu(platform);
-      } catch {
+      } catch (error) {
+        if (util.isPromptCancel(error)) throw error;
         console.log('Something went wrong...');
         util.spinner.fail('Please try again!');
         process.exit(1);
       }
     } catch (error) {
+      if (util.isPromptCancel(error)) throw error;
       this.utils.logError(error);
     }
   }

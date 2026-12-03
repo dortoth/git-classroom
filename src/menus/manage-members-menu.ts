@@ -1,7 +1,7 @@
 import type { IPlatform } from '../config/interfaces/platform.js';
 import type { GitHubService } from '../services/github-service.js';
 import type { GitLabService } from '../services/gitlab-service.js';
-import * as iP from '../utils/inquirer-prompts.js';
+import * as iP from '../utils/inquirer-methodes.js';
 import * as util from '../utils/utils.js';
 import type { MainMenu } from './main-menu.js';
 
@@ -19,19 +19,20 @@ export class ManageMembersMenu {
   }
 
   async manageMembers(platform: IPlatform) {
-    await util.inquirer
-      .prompt(
-        iP.actionMenu([
-          { name: 'List classroom members', value: () => this.listClassroomMembers(platform) },
-          {
-            name: 'Create a classroom invitation',
-            value: () => this.createClassroomInvitation(platform),
-          },
-          { name: 'Remove a classroom member', value: () => this.removeClassroomMember(platform) },
-          { name: 'Return to Main Menu', value: () => this.menu.openClassroomMenu(platform) },
-        ]),
-      )
-      .then((answer) => answer['action']());
+    console.clear();
+    await this.utils.runActionMenu(
+      [
+        { name: 'List classroom members', value: () => this.listClassroomMembers(platform) },
+        {
+          name: 'Create a classroom invitation',
+          value: () => this.createClassroomInvitation(platform),
+        },
+        { name: 'Remove a classroom member', value: () => this.removeClassroomMember(platform) },
+        { name: 'Return to Main Menu', value: () => this.menu.openClassroomMenu(platform) },
+      ],
+      () => this.menu.openClassroomMenu(platform),
+      () => this.manageMembers(platform),
+    );
   }
 
   private async returnOrExit(platform: IPlatform) {
@@ -60,14 +61,36 @@ export class ManageMembersMenu {
 
   private async createClassroomInvitation(platform: IPlatform) {
     console.clear();
-    const { role } = await util.inquirer.prompt(iP.enterRole(platform.provider));
+    const roles =
+      platform.provider === 'GitLab'
+        ? [
+            { name: 'Student', value: '30' },
+            { name: 'Co Teacher', value: '40' },
+            { name: 'Teacher', value: '50' },
+          ]
+        : [
+            { name: 'Student', value: 'direct_member' },
+            { name: 'Teacher', value: 'admin' },
+          ];
+
+    const { role } = await util.inquirer.prompt(
+      iP.rawList('role', 'Please enter which role the new member should have.', [
+        ...roles,
+        { name: 'Return to menu', value: 'back' },
+      ]),
+    );
 
     if (role === 'back') {
       await this.menu.openClassroomMenu(platform);
       return;
     }
 
-    const emailAnswer = await util.inquirer.prompt(iP.enterEmailOfNewUser);
+    const emailAnswer = await util.inquirer.prompt(
+      iP.input(
+        'email',
+        'Please enter the email(s) of the new member(s).\n If you want to add more than one person, please separate them by commas!\n',
+      ),
+    );
     const emails = emailAnswer['email'].split(',').map((e: string) => e.trim());
 
     for (const email of emails) {
@@ -99,14 +122,13 @@ export class ManageMembersMenu {
       return;
     }
 
-    const { deleteUsers } = await util.inquirer.prompt<{ deleteUsers: string[] }>([
-      {
-        type: 'checkbox',
-        name: 'deleteUsers',
-        message: 'Please select the user(s) you want to remove. (Space = select, Enter = confirm)',
-        choices: users.map((u) => u.name),
-      },
-    ]);
+    const { deleteUsers } = await util.inquirer.prompt<{ deleteUsers: string[] }>(
+      iP.checkbox(
+        'deleteUsers',
+        'Please select the user(s) you want to remove. (Space = select, Enter = confirm)',
+        users.map((u) => u.name),
+      ),
+    );
 
     for (const username of deleteUsers) {
       try {

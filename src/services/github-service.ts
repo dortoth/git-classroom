@@ -1,18 +1,8 @@
-import axios, { type AxiosInstance } from 'axios';
+import axios from 'axios';
 import { GITHUB_API_URL, GITHUB_LOGIN } from '../config/config.js';
 import type { IPlatform } from '../config/interfaces/platform.js';
 
 export class GitHubService {
-  private api(token: string): AxiosInstance {
-    return axios.create({
-      baseURL: GITHUB_API_URL,
-      headers: {
-        Authorization: `Bearer ${token}`,
-        Accept: 'application/vnd.github+json',
-      },
-    });
-  }
-
   // ----------- GitHub Login ------------------
 
   async requestGitHubToken(deviceCode: string) {
@@ -44,7 +34,12 @@ export class GitHubService {
   // ----------- GitHub Menu ------------------
 
   async loadGithubOrganization(token: string) {
-    const res = await this.api(token).get('/user/orgs');
+    const res = await axios.get(`${GITHUB_API_URL}/user/orgs`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+      },
+    });
     return res.data;
   }
 
@@ -52,9 +47,15 @@ export class GitHubService {
     platform: IPlatform,
     role: 'member' | 'admin',
   ): Promise<{ name: string; role: string }[]> {
-    const res = await this.api(platform.token).get<{ login: string }[]>(
-      `/orgs/${platform.owner}/members`,
-      { params: { per_page: 100, role } },
+    const res = await axios.get<{ login: string }[]>(
+      `${GITHUB_API_URL}/orgs/${platform.owner}/members`,
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+          Accept: 'application/vnd.github+json',
+        },
+        params: { per_page: 100, role },
+      },
     );
 
     return res.data.map((m) => ({ name: m.login, role }));
@@ -68,44 +69,79 @@ export class GitHubService {
   }
 
   async createNewInvitation(platform: IPlatform, email: string, role: string) {
-    await this.api(platform.token).post(`/orgs/${platform.owner}/invitations`, {
-      email,
-      role,
-    });
+    await axios.post(
+      `${GITHUB_API_URL}/orgs/${platform.owner}/invitations`,
+      { email: email, role: role },
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+          Accept: 'application/vnd.github+json',
+        },
+      },
+    );
   }
 
   async removeUserFromOrg(platform: IPlatform, username: string) {
-    await this.api(platform.token).delete(`/orgs/${platform.owner}/memberships/${username}`);
+    await axios.delete(`${GITHUB_API_URL}/orgs/${platform.owner}/memberships/${username}`, {
+      headers: {
+        Authorization: `Bearer ${platform.token}`,
+        Accept: 'application/vnd.github+json',
+      },
+    });
   }
 
   //-------------- Template Repo Menu  ------------------
 
   async createTemplateRepository(platform: IPlatform, repoName: string, isTemplate: boolean) {
-    const res = await this.api(platform.token).post(`/orgs/${platform.owner}/repos`, {
-      name: repoName,
-      is_template: true,
-      auto_init: isTemplate,
-    });
+    const res = await axios.post(
+      `${GITHUB_API_URL}/orgs/${platform.owner}/repos`,
+      {
+        name: repoName,
+        is_template: true,
+        auto_init: isTemplate,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+          Accept: 'application/vnd.github+json',
+        },
+      },
+    );
     return res.data;
   }
 
-  async loadAllTemplateRepos(platform: IPlatform) {
-    const res = await this.api(platform.token).get(`/orgs/${platform.owner}/repos`);
+  async loadAllRepos(platform: IPlatform) {
+    const res = await axios.get(`${GITHUB_API_URL}/orgs/${platform.owner}/repos`, {
+      headers: {
+        Authorization: `Bearer ${platform.token}`,
+        Accept: 'application/vnd.github+json',
+      },
+    });
     return res.data;
   }
 
   private contentsUrl(platform: IPlatform, repoName: string, path = '') {
     const cleanPath = path.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
-    return `/repos/${platform.owner}/${repoName}/contents/${cleanPath}`;
+    return `${GITHUB_API_URL}/repos/${platform.owner}/${repoName}/contents/${cleanPath}`;
   }
 
   async listAllContestOfRepo(platform: IPlatform, repoName: string, path = '') {
-    const res = await this.api(platform.token).get(this.contentsUrl(platform, repoName, path));
+    const res = await axios.get(this.contentsUrl(platform, repoName, path), {
+      headers: {
+        Authorization: `Bearer ${platform.token}`,
+        Accept: 'application/vnd.github+json',
+      },
+    });
     return res.data;
   }
 
   async getFileContent(platform: IPlatform, repoName: string, path: string): Promise<string> {
-    const res = await this.api(platform.token).get(this.contentsUrl(platform, repoName, path));
+    const res = await axios.get(this.contentsUrl(platform, repoName, path), {
+      headers: {
+        Authorization: `Bearer ${platform.token}`,
+        Accept: 'application/vnd.github+json',
+      },
+    });
     return Buffer.from(res.data.content ?? '', 'base64').toString('utf-8');
   }
 
@@ -117,10 +153,38 @@ export class GitHubService {
     content: string,
     sha?: string,
   ) {
-    await this.api(platform.token).put(this.contentsUrl(platform, repoName, path), {
-      message: message,
-      content: content,
-      sha: sha,
+    await axios.put(
+      this.contentsUrl(platform, repoName, path),
+      {
+        message: message,
+        content: content,
+        sha: sha,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+          Accept: 'application/vnd.github+json',
+        },
+      },
+    );
+  }
+
+  async deleteFile(
+    platform: IPlatform,
+    repoName: string,
+    path: string,
+    message: string,
+    sha: string,
+  ) {
+    await axios.delete(this.contentsUrl(platform, repoName, path), {
+      headers: {
+        Authorization: `Bearer ${platform.token}`,
+        Accept: 'application/vnd.github+json',
+      },
+      data: {
+        message: message,
+        sha: sha,
+      },
     });
   }
 
@@ -130,33 +194,79 @@ export class GitHubService {
     templateRepo: { owner: string; repo: string },
     nameOfNewRepo: string,
   ) {
-    await this.api(platform.token).post(
-      `/repos/${templateRepo.owner}/${templateRepo.repo}/generate`,
+    await axios.post(
+      `${GITHUB_API_URL}/repos/${templateRepo.owner}/${templateRepo.repo}/generate`,
       { owner: platform.owner, name: nameOfNewRepo, private: true },
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+          Accept: 'application/vnd.github+json',
+        },
+      },
     );
   }
 
   async getReferenceOfCreatedRepo(platform: IPlatform, repoName: string) {
-    const res = await this.api(platform.token).get(
-      `/repos/${platform.owner}/${repoName}/git/ref/heads/main`,
+    const res = await axios.get(
+      `${GITHUB_API_URL}/repos/${platform.owner}/${repoName}/git/ref/heads/main`,
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+          Accept: 'application/vnd.github+json',
+        },
+      },
     );
     return res.data;
   }
 
   async createFeedbackBranch(platform: IPlatform, repoName: string, sha: string) {
-    await this.api(platform.token).post(`/repos/${platform.owner}/${repoName}/git/refs`, {
-      ref: 'refs/heads/feedback',
-      sha: sha,
-    });
+    await axios.post(
+      `${GITHUB_API_URL}/repos/${platform.owner}/${repoName}/git/refs`,
+      {
+        ref: 'refs/heads/feedback',
+        sha: sha,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+          Accept: 'application/vnd.github+json',
+        },
+      },
+    );
   }
 
   async addStudentToRepo(platform: IPlatform, repoName: string, userName: string) {
-    await this.api(platform.token).put(
-      `/repos/${platform.owner}/${repoName}/collaborators/${userName}`,
+    await axios.put(
+      `${GITHUB_API_URL}/repos/${platform.owner}/${repoName}/collaborators/${userName}`,
       {
         username: userName,
         permission: 'push',
       },
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+          Accept: 'application/vnd.github+json',
+        },
+      },
     );
+  }
+
+  async createNewPullRequest(platform: IPlatform, repoName: string) {
+    const res = await axios.post(
+      `${GITHUB_API_URL}/repos/${platform.owner}/${repoName}/pulls`,
+      {
+        title: 'feedback-pull-request',
+        body: '**Please do not merge or commit on this pull request**',
+        head: 'main',
+        base: 'feedback',
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+          Accept: 'application/vnd.github+json',
+        },
+      },
+    );
+    return res.status;
   }
 }

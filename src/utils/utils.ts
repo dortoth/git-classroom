@@ -4,12 +4,19 @@ export { default as inquirer } from 'inquirer';
 export { default as colors } from 'picocolors';
 import { default as cfonts } from 'cfonts';
 import inquirer from 'inquirer';
-import * as iP from './inquirer-prompts.js';
+import * as iP from './inquirer-methodes.js';
 export { Table } from 'cmd-table';
 export { execa } from 'execa';
 export { isAxiosError } from 'axios';
 
 export const spinner = ora();
+
+export function isPromptCancel(error: unknown) {
+  return (
+    error instanceof Error &&
+    (error.name === 'ExitPromptError' || error.name === 'AbortPromptError')
+  );
+}
 
 export class Utils {
   wait(ms: number) {
@@ -32,14 +39,51 @@ export class Utils {
     }
   }
 
+  async runActionMenu(
+    choices: { name: string; value: () => unknown }[],
+    onBack: () => unknown,
+    onCancelAction: () => unknown,
+    message?: string,
+  ) {
+    let answer;
+    try {
+      answer = await inquirer.prompt(iP.actionMenu(choices, message));
+    } catch (error) {
+      if (isPromptCancel(error)) {
+        await onBack();
+        return;
+      }
+      throw error;
+    }
+
+    try {
+      await answer['action']();
+    } catch (error) {
+      if (isPromptCancel(error)) {
+        await onCancelAction();
+        return;
+      }
+      throw error;
+    }
+  }
+
   async askReturnOrExit(backToMenu: () => unknown, menuName = 'Menu') {
     console.log();
-    const answer = await inquirer.prompt(
-      iP.actionMenu([
-        { name: `Return to ${menuName}`, value: backToMenu },
-        { name: 'Exit the application', value: () => this.exitApplication() },
-      ]),
-    );
+    let answer;
+    try {
+      answer = await inquirer.prompt(
+        iP.actionMenu([
+          { name: `Return to ${menuName}`, value: backToMenu },
+          { name: 'Exit the application', value: () => this.exitApplication() },
+        ]),
+      );
+    } catch (error) {
+      if (isPromptCancel(error)) {
+        await backToMenu();
+        return;
+      }
+      throw error;
+    }
     await answer['action']();
   }
 
