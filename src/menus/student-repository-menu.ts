@@ -180,10 +180,25 @@ export class StudentRepositoryMenu {
 
   async createPullRequestForRepo(platform: IPlatform) {
     console.clear();
-    console.log(
-      'Please remember you can only create a pull request if there are changes in the repository.\nYou should create a pull request when the assignment is almost due or the submission has ended.',
-    );
     let data;
+
+    console.log(
+      util.colors.bold(
+        util.colors.red(
+          'Please remember you can only create a pull request if there are changes in the repository.',
+        ),
+      ),
+    );
+
+    console.log(
+      util.colors.bold(
+        util.colors.red(
+          'You should create a pull request when the assignment is almost due or the submission has ended.\n',
+        ),
+      ),
+    );
+
+    await this.utils.wait(500);
 
     try {
       data = await this.hubService.loadAllRepos(platform);
