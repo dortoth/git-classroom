@@ -1,13 +1,6 @@
 import { Entry } from '@napi-rs/keyring';
 import axios from 'axios';
-import {
-  GITHUB_API_URL,
-  GITHUB_LOGIN,
-  GITLAB_API_URL,
-  GITLAB_LOGIN,
-  KEYRING_SERVICE,
-} from '../config/config.js';
-import type { ILogin } from '../config/interfaces/login.js';
+import { GITHUB_API_URL, GITLAB_API_URL, KEYRING_SERVICE } from '../config/config.js';
 import type { GitHubService } from '../services/github-service.js';
 import type { GitLabService } from '../services/gitlab-service.js';
 import * as util from '../utils/utils.js';
@@ -28,9 +21,9 @@ export class TokenManagement {
     }
   }
 
-  async doesTokenExist(platformLogins: ILogin) {
+  async doesTokenExist(platformLogins: string) {
     let platform: IPlatform;
-    if (platformLogins === GITHUB_LOGIN) {
+    if (platformLogins === 'hub') {
       const token = this.readToken('github_token');
       if (!token) return null;
 
@@ -47,7 +40,7 @@ export class TokenManagement {
       };
 
       return platform;
-    } else if (platformLogins === GITLAB_LOGIN) {
+    } else if (platformLogins === 'lab') {
       const token = this.readToken('gitlab_token');
       if (!token) return null;
 
@@ -68,7 +61,7 @@ export class TokenManagement {
     return null;
   }
 
-  async pollForToken(platformLogins: ILogin, deviceCode: string, expiresIn: number) {
+  async pollForToken(platformLogins: string, deviceCode: string, expiresIn: number) {
     const deadline = Date.now() + expiresIn * 1000;
     while (true) {
       if (Date.now() > deadline) {
@@ -77,7 +70,7 @@ export class TokenManagement {
 
       await this.utils.wait(5000);
       let data = null;
-      if (platformLogins === GITHUB_LOGIN) {
+      if (platformLogins === 'hub') {
         data = await this.hubService.requestGitHubToken(deviceCode);
       } else {
         data = await this.labService.requestGitLabToken(deviceCode);

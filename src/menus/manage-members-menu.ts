@@ -1,6 +1,5 @@
 import type { IPlatform } from '../config/interfaces/platform.js';
-import type { GitHubService } from '../services/github-service.js';
-import type { GitLabService } from '../services/gitlab-service.js';
+import type { IService } from '../config/interfaces/service.js';
 import * as iP from '../utils/inquirer-methodes.js';
 import * as util from '../utils/utils.js';
 import type { MainMenu } from './main-menu.js';
@@ -8,40 +7,49 @@ import type { MainMenu } from './main-menu.js';
 export class ManageMembersMenu {
   private menu!: MainMenu;
 
-  constructor(
-    private readonly hubService: GitHubService,
-    private readonly labService: GitLabService,
-    private readonly utils: util.Utils,
-  ) {}
+  constructor(private readonly utils: util.Utils) {}
 
   setMainMenu(menu: MainMenu) {
     this.menu = menu;
   }
 
-  async manageMembers(platform: IPlatform) {
+  async manageMembers(platform: IPlatform, service: IService) {
     console.clear();
     await this.utils.runActionMenu(
       [
-        { name: 'List classroom members', value: () => this.listClassroomMembers(platform) },
+        {
+          name: 'List classroom members',
+          value: () => this.listClassroomMembers(platform, service),
+        },
         {
           name: 'Create a classroom invitation',
-          value: () => this.createClassroomInvitation(platform),
+          value: () => this.createClassroomInvitation(platform, service),
         },
-        { name: 'Remove a classroom member', value: () => this.removeClassroomMember(platform) },
-        { name: 'Return to Main Menu', value: () => this.menu.openClassroomMenu(platform) },
+        {
+          name: 'Remove a classroom member',
+          value: () => this.removeClassroomMember(platform, service),
+        },
+        {
+          name: 'Return to Main Menu',
+          value: () => this.menu.openClassroomMenu(platform, service),
+        },
       ],
-      () => this.menu.openClassroomMenu(platform),
-      () => this.manageMembers(platform),
+      () => this.menu.openClassroomMenu(platform, service),
+      () => this.manageMembers(platform, service),
     );
   }
 
-  private async returnOrExit(platform: IPlatform) {
-    await this.utils.askReturnOrExit(() => this.manageMembers(platform), 'Manage Members Menu');
+  private async returnOrExit(platform: IPlatform, service: IService) {
+    await this.utils.askReturnOrExit(
+      () => this.manageMembers(platform, service),
+      'Manage Members Menu',
+    );
   }
 
-  private async listClassroomMembers(platform: IPlatform) {
+  private async listClassroomMembers(platform: IPlatform, service: IService) {
     try {
-      const [member, admin] = await this.hubService.listOrgaMembers(platform);
+      const member = await service.listOrgaMembers(platform);
+      const admin = await service.listOrgaAdmins(platform);
       console.clear();
       const table = new util.Table();
       table.addColumn('Username');
@@ -54,12 +62,12 @@ export class ManageMembersMenu {
       this.utils.logError(error);
       await this.utils.wait(3000);
       console.clear();
-      return this.menu.openClassroomMenu(platform);
+      return this.menu.openClassroomMenu(platform, service);
     }
-    await this.returnOrExit(platform);
+    await this.returnOrExit(platform, service);
   }
 
-  private async createClassroomInvitation(platform: IPlatform) {
+  private async createClassroomInvitation(platform: IPlatform, service: IService) {
     console.clear();
     const roles =
       platform.provider === 'GitLab'
@@ -81,7 +89,7 @@ export class ManageMembersMenu {
     );
 
     if (role === 'back') {
-      await this.menu.openClassroomMenu(platform);
+      await this.menu.openClassroomMenu(platform, service);
       return;
     }
 
@@ -95,30 +103,31 @@ export class ManageMembersMenu {
 
     for (const email of emails) {
       try {
-        await this.hubService.createNewInvitation(platform, email, role);
+        await service.createNewInvitation(platform, email, role);
         console.log(`Invitation sent to ${email}.`);
       } catch (error) {
         console.log(`Invitation for ${email} failed.`);
       }
     }
-    await this.returnOrExit(platform);
+    await this.returnOrExit(platform, service);
   }
 
-  private async removeClassroomMember(platform: IPlatform) {
+  private async removeClassroomMember(platform: IPlatform, service: IService) {
     console.clear();
     let users: { name: string; role: string }[];
     try {
-      const [members, admins] = await this.hubService.listOrgaMembers(platform);
+      const members = await service.listOrgaMembers(platform);
+      const admins = await service.listOrgaAdmins(platform);
       users = [...members, ...admins];
     } catch (error) {
       this.utils.logError(error);
-      await this.returnOrExit(platform);
+      await this.returnOrExit(platform, service);
       return;
     }
 
     if (users.length === 0) {
       console.log('Sorry, there are no members in your organisation.');
-      await this.returnOrExit(platform);
+      await this.returnOrExit(platform, service);
       return;
     }
 
@@ -132,7 +141,7 @@ export class ManageMembersMenu {
 
     for (const username of deleteUsers) {
       try {
-        await this.hubService.removeUserFromOrg(platform, username);
+        await service.removeUserFromOrg(platform, username);
         console.log(`${username} was removed.`);
       } catch (error) {
         console.log(`Removing ${username} failed.`);
@@ -140,6 +149,6 @@ export class ManageMembersMenu {
       }
     }
 
-    await this.returnOrExit(platform);
+    await this.returnOrExit(platform, service);
   }
 }

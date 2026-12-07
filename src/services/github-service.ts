@@ -1,8 +1,9 @@
 import axios from 'axios';
 import { GITHUB_API_URL, GITHUB_LOGIN } from '../config/config.js';
 import type { IPlatform } from '../config/interfaces/platform.js';
+import type { IService } from '../config/interfaces/service.js';
 
-export class GitHubService {
+export class GitHubService implements IService {
   // ----------- GitHub Login ------------------
 
   async requestGitHubToken(deviceCode: string) {
@@ -33,14 +34,15 @@ export class GitHubService {
 
   // ----------- GitHub Menu ------------------
 
-  async loadGithubOrganization(token: string) {
+  async loadOrganization(token: string) {
     const res = await axios.get(`${GITHUB_API_URL}/user/orgs`, {
       headers: {
         Authorization: `Bearer ${token}`,
         Accept: 'application/vnd.github+json',
       },
     });
-    return res.data;
+
+    return res.data.map((org: { login: string }) => org.login);
   }
 
   async getMembersByRole(
@@ -61,11 +63,12 @@ export class GitHubService {
     return res.data.map((m) => ({ name: m.login, role }));
   }
 
-  async listOrgaMembers(platform: IPlatform) {
-    return Promise.all([
-      this.getMembersByRole(platform, 'member'),
-      this.getMembersByRole(platform, 'admin'),
-    ]);
+  async listOrgaMembers(platform: IPlatform): Promise<{ name: string; role: string }[]> {
+    return this.getMembersByRole(platform, 'member');
+  }
+
+  async listOrgaAdmins(platform: IPlatform): Promise<{ name: string; role: string }[]> {
+    return this.getMembersByRole(platform, 'admin');
   }
 
   async createNewInvitation(platform: IPlatform, email: string, role: string) {
@@ -92,7 +95,11 @@ export class GitHubService {
 
   //-------------- Template Repo Menu  ------------------
 
-  async createTemplateRepository(platform: IPlatform, repoName: string, isTemplate: boolean) {
+  async createTemplateRepository(
+    platform: IPlatform,
+    repoName: string,
+    isTemplate: boolean,
+  ): Promise<string> {
     const res = await axios.post(
       `${GITHUB_API_URL}/orgs/${platform.owner}/repos`,
       {
@@ -107,7 +114,7 @@ export class GitHubService {
         },
       },
     );
-    return res.data;
+    return res.data.html_url;
   }
 
   async loadAllRepos(platform: IPlatform) {
@@ -117,7 +124,13 @@ export class GitHubService {
         Accept: 'application/vnd.github+json',
       },
     });
-    return res.data;
+    return res.data.map(
+      (repo: { name: string; owner: { login: string }; is_template: boolean }) => ({
+        name: repo.name,
+        owner: repo.owner.login,
+        isTemplate: repo.is_template,
+      }),
+    );
   }
 
   private contentsUrl(platform: IPlatform, repoName: string, path = '') {
@@ -191,11 +204,12 @@ export class GitHubService {
   //-------------- Student Repository Menu ------------------
   async createRepoFromTemplate(
     platform: IPlatform,
-    templateRepo: { owner: string; repo: string },
+    templateRepoOwner: string,
+    templateRepo: string,
     nameOfNewRepo: string,
   ) {
     await axios.post(
-      `${GITHUB_API_URL}/repos/${templateRepo.owner}/${templateRepo.repo}/generate`,
+      `${GITHUB_API_URL}/repos/${templateRepoOwner}/${templateRepo}/generate`,
       { owner: platform.owner, name: nameOfNewRepo, private: true },
       {
         headers: {
@@ -206,7 +220,7 @@ export class GitHubService {
     );
   }
 
-  async getReferenceOfCreatedRepo(platform: IPlatform, repoName: string) {
+  private async getReferenceOfCreatedRepo(platform: IPlatform, repoName: string) {
     const res = await axios.get(
       `${GITHUB_API_URL}/repos/${platform.owner}/${repoName}/git/ref/heads/main`,
       {
@@ -219,12 +233,14 @@ export class GitHubService {
     return res.data;
   }
 
-  async createFeedbackBranch(platform: IPlatform, repoName: string, sha: string) {
+  async createFeedbackBranch(platform: IPlatform, repoName: string) {
+    const refOfRepo = await this.getReferenceOfCreatedRepo(platform, repoName);
+
     await axios.post(
       `${GITHUB_API_URL}/repos/${platform.owner}/${repoName}/git/refs`,
       {
         ref: 'refs/heads/feedback',
-        sha: sha,
+        sha: refOfRepo.object.sha,
       },
       {
         headers: {

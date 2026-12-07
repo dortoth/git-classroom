@@ -4,10 +4,10 @@ import type { GitLabService } from '../services/gitlab-service.js';
 import type { MainMenu } from '../menus/main-menu.js';
 import { TokenManagement } from './token-management.js';
 import * as iP from '../utils/inquirer-methodes.js';
-import { GITHUB_LOGIN, GITLAB_LOGIN, KEYRING_SERVICE, PLATFORM_LOGINS } from '../config/config.js';
+import { KEYRING_SERVICE } from '../config/config.js';
 import { Entry } from '@napi-rs/keyring';
-import type { ILogin } from '../config/interfaces/login.js';
 import type { IPlatform } from '../config/interfaces/platform.js';
+import type { IService } from '../config/interfaces/service.js';
 
 export class Login {
   constructor(
@@ -77,28 +77,28 @@ export class Login {
     try {
       const answer = await util.inquirer.prompt(
         iP.rawList('loginOptions', 'With which platform would you like to login?', [
-          { name: 'GitHub', value: 'GitHub' },
-          { name: 'GitLab', value: 'GitLab' },
-          { name: 'Nothing', value: 'Nothing' },
+          { name: 'GitHub', value: 'hub' },
+          { name: 'GitLab', value: 'lad' },
+          { name: 'Nothing', value: 'non' },
         ]),
       );
 
       const provider = answer['loginOptions'];
-      const platformLogins = PLATFORM_LOGINS[provider];
 
-      if (!platformLogins) {
+      if (provider === 'non') {
         console.log('Sorry we only support these two platforms.');
         process.exit(0);
       }
 
       util.spinner.start('Started login process...');
-      const existingToken = await this.tokenManagement.doesTokenExist(platformLogins);
+      const service = provider === 'hub' ? this.hubService : this.labService;
+      const existingToken = await this.tokenManagement.doesTokenExist(provider);
 
       if (existingToken) {
         util.spinner.succeed('Login successful');
-        await this.menu.openMainMenu(existingToken);
+        await this.menu.openMainMenu(existingToken, service);
       } else {
-        await this.loginGitHubOrLab(platformLogins);
+        await this.loginGitHubOrLab(provider, service);
       }
     } catch (error) {
       if (util.isPromptCancel(error)) return this.utils.exitApplication();
@@ -106,11 +106,11 @@ export class Login {
     }
   }
 
-  async loginGitHubOrLab(platformLogins: ILogin) {
+  async loginGitHubOrLab(provider: string, service: IService) {
     let token = '';
     let platform: IPlatform;
     try {
-      if (platformLogins === GITHUB_LOGIN) {
+      if (provider === 'hub') {
         const data = await this.hubService.githubLoginApi();
         const userCode = data.user_code;
         const deviceCode = data.device_code;
@@ -118,7 +118,7 @@ export class Login {
         util.spinner.info();
         console.log('Please go to ' + data.verification_uri + ' and enter your Code ' + userCode);
 
-        token = await this.tokenManagement.pollForToken(platformLogins, deviceCode, expiresIn);
+        token = await this.tokenManagement.pollForToken(provider, deviceCode, expiresIn);
 
         platform = {
           provider: 'GitHub',
@@ -135,7 +135,7 @@ export class Login {
         util.spinner.info();
         console.log('Please go to ' + verificationUri + ' and enter your Code ' + userCode);
 
-        token = await this.tokenManagement.pollForToken(platformLogins, deviceCode, expiresIn);
+        token = await this.tokenManagement.pollForToken(provider, deviceCode, expiresIn);
         new Entry(KEYRING_SERVICE, 'gitlab_token').setPassword(token);
 
         platform = {
@@ -147,7 +147,7 @@ export class Login {
       util.spinner.start('Menu is loading...');
       try {
         util.spinner.succeed('Login successful.');
-        await this.menu.openMainMenu(platform);
+        await this.menu.openMainMenu(platform, service);
       } catch (error) {
         if (util.isPromptCancel(error)) throw error;
         console.log('Something went wrong...');

@@ -13,17 +13,10 @@ import { StudentRepositoryMenu } from './menus/student-repository-menu.js';
 const utils = new Utils();
 const hubService = new GitHubService();
 const labService = new GitLabService();
-const membersMenu = new ManageMembersMenu(hubService, labService, utils);
+const membersMenu = new ManageMembersMenu(utils);
 const studentMenu = new StudentRepositoryMenu(utils, hubService, labService);
 const templateRepoMenu = new TemplateRepositoryMenu(hubService, utils);
-const menu = new MainMenu(
-  utils,
-  membersMenu,
-  studentMenu,
-  templateRepoMenu,
-  hubService,
-  labService,
-);
+const menu = new MainMenu(utils, membersMenu, studentMenu, templateRepoMenu);
 membersMenu.setMainMenu(menu);
 templateRepoMenu.setMainMenu(menu);
 studentMenu.setMainMenu(menu);

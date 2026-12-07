@@ -1,11 +1,11 @@
 import type { IPlatform } from '../config/interfaces/platform.js';
-import type { GitHubService } from '../services/github-service.js';
-import type { GitLabService } from '../services/gitlab-service.js';
+
 import * as iP from '../utils/inquirer-methodes.js';
 import * as util from '../utils/utils.js';
 import type { ManageMembersMenu } from './manage-members-menu.js';
 import type { TemplateRepositoryMenu } from './template-repository-menu.js';
 import type { StudentRepositoryMenu } from './student-repository-menu.js';
+import type { IService } from '../config/interfaces/service.js';
 
 export class MainMenu {
   constructor(
@@ -13,11 +13,9 @@ export class MainMenu {
     private readonly membersMenu: ManageMembersMenu,
     private readonly studentRepository: StudentRepositoryMenu,
     private readonly templateRepoMenu: TemplateRepositoryMenu,
-    private readonly hubService: GitHubService,
-    private readonly labService: GitLabService,
   ) {}
 
-  async openMainMenu(platform: IPlatform) {
+  async openMainMenu(platform: IPlatform, service: IService) {
     console.clear();
     await util.inquirer
       .prompt(iP.confirm('loadClassrooms', 'Would you like to load your classrooms?'))
@@ -25,70 +23,65 @@ export class MainMenu {
         if (answer['loadClassrooms'] !== true) {
           process.exit(0);
         }
-        await this.loadExistingClassrooms(platform);
+        await this.loadExistingClassrooms(platform, service);
       });
   }
 
-  async loadExistingClassrooms(platform: IPlatform) {
+  async loadExistingClassrooms(platform: IPlatform, service: IService) {
     let data;
-    if (platform.provider === 'GitHub') {
-      try {
-        data = await this.hubService.loadGithubOrganization(platform.token);
-      } catch (error) {
-        this.utils.logError(error);
-        process.exit(1);
-      }
 
-      if (data.length === 0) {
-        console.log('Sorry there exist no classroom. Please add one!');
-        process.exit(1);
-      }
-
-      console.clear();
-      await util.inquirer
-        .prompt(
-          iP.list(
-            'organization',
-            'Select a Classroom:',
-            data.map((classroom: { login: string }) => ({
-              name: `${classroom.login} (https://github.com/${classroom.login})`,
-              value: classroom.login,
-            })),
-          ),
-        )
-        .then(async (answer) => {
-          platform.owner = answer['organization'];
-          await this.openClassroomMenu(platform);
-        });
-    } else {
-      // GitLab-Gruppen folgen noch
-      console.log('Sorry, loading GitLab groups is not supported yet.');
-      process.exit(0);
+    try {
+      data = await service.loadOrganization(platform.token);
+    } catch (error) {
+      this.utils.logError(error);
+      process.exit(1);
     }
+
+    if (data.length === 0) {
+      console.log('Sorry there exist no classroom. Please add one!');
+      process.exit(1);
+    }
+
+    console.clear();
+    await util.inquirer
+      .prompt(
+        iP.list(
+          'organization',
+          'Select a Classroom:',
+          data.map((classroom) => ({
+            name: `${classroom} (https://github.com/${classroom})`,
+            value: classroom,
+          })),
+        ),
+      )
+      .then(async (answer) => {
+        platform.owner = answer['organization'];
+        await this.openClassroomMenu(platform, service);
+      });
   }
 
-  async openClassroomMenu(platform: IPlatform) {
+  async openClassroomMenu(platform: IPlatform, service: IService) {
     console.clear();
     await this.utils
       .runActionMenu(
         [
           {
             name: 'Manage classroom members',
-            value: () => this.membersMenu.manageMembers(platform),
+            value: () => this.membersMenu.manageMembers(platform, service),
           },
           {
             name: 'Manage Template Repository',
-            value: () => this.templateRepoMenu.openTemplateRepositoryMenu(platform),
+            value: () => this.templateRepoMenu.openTemplateRepositoryMenu(platform, service),
           },
           {
             name: 'Manage Repository for Student',
-            value: () => this.studentRepository.openStudentRepositoryMenu(platform),
+            value: () => this.studentRepository.openStudentRepositoryMenu(platform, service),
           },
           { name: 'Exit the application', value: () => this.exitApplication() },
         ],
 
         () => this.exitApplication(),
-        () => this.openClassroomMenu(platform),
+        () => this.openClassroomMenu(platform, service),
       )
       .catch((error) => {
         this.utils.logError(error);

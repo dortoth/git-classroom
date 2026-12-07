@@ -1,7 +1,9 @@
 import axios from 'axios';
 import { GITLAB_LOGIN } from '../config/config.js';
+import type { IService } from '../config/interfaces/service.js';
+import type { IPlatform } from '../config/interfaces/platform.js';
 
-export class GitLabService {
+export class GitLabService implements IService {
   //-------------- GitLab Login --------------------
   async requestGitLabToken(deviceCode: string) {
     // GitLab antwortet bei "authorization_pending" mit einem Fehlerstatus.
@@ -31,8 +33,82 @@ export class GitLabService {
     return res.data;
   }
 
-  // ----------- GitLab Menu ------------------
-  async loadExistingGitLabGroup() {
-    //TODO
+  loadOrganization(token: string): Promise<string[]> {
+    throw new Error('Method not implemented.');
+  }
+  listOrgaMembers(platform: IPlatform): Promise<{ name: string; role: string }[]> {
+    throw new Error('Method not implemented.');
+  }
+  listOrgaAdmins(platform: IPlatform): Promise<{ name: string; role: string }[]> {
+    throw new Error('Method not implemented.');
+  }
+  createNewInvitation(platform: IPlatform, email: string, role: 'member' | 'admin'): Promise<void> {
+    throw new Error('Method not implemented.');
+  }
+  removeUserFromOrg(platform: IPlatform, username: string): Promise<void> {
+    throw new Error('Method not implemented.');
+  }
+  createTemplateRepository(
+    platform: IPlatform,
+    repoName: string,
+    isTemplate?: boolean,
+  ): Promise<string> {
+    throw new Error('Method not implemented.');
+  }
+  loadAllRepos(
+    platform: IPlatform,
+  ): Promise<{ name: string; owner: string; isTemplate: boolean }[]> {
+    throw new Error('Method not implemented.');
+  }
+  listAllContestOfRepo(
+    platform: IPlatform,
+    repoName: string,
+    path?: string,
+  ): Promise<{ name: string; path: string; type: 'file' | 'dir'; sha?: string }[]> {
+    throw new Error('Method not implemented.');
+  }
+  getFileContent(platform: IPlatform, repoName: string, path: string): Promise<string> {
+    throw new Error('Method not implemented.');
+  }
+  updateFileContent(
+    platform: IPlatform,
+    repoName: string,
+    path: string,
+    message: string,
+    content: string,
+    sha?: string,
+  ): Promise<void> {
+    throw new Error('Method not implemented.');
+  }
+  deleteFile(
+    platform: IPlatform,
+    repoName: string,
+    path: string,
+    message: string,
+    sha?: string,
+  ): Promise<void> {
+    throw new Error('Method not implemented.');
+  }
+  createRepoFromTemplate(
+    platform: IPlatform,
+    templateRepoOwner: string,
+    templateRepo: string,
+    nameOfNewRepo: string,
+  ): Promise<void> {
+    throw new Error('Method not implemented.');
+  }
+  createFeedbackBranch(platform: IPlatform, repoName: string): Promise<void> {
+    throw new Error('Method not implemented.');
+  }
+  addStudentToRepo(
+    platform: IPlatform,
+    repoName: string,
+    userName: string,
+    role?: 'member' | 'admin',
+  ): Promise<void> {
+    throw new Error('Method not implemented.');
+  }
+  createNewPullRequest(platform: IPlatform, repoName: string): Promise<number> {
+    throw new Error('Method not implemented.');
   }
 }
