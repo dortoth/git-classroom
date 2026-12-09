@@ -32,6 +32,7 @@ export class MainMenu {
 
     try {
       data = await service.loadOrganization(platform.token);
+      console.log(data);
     } catch (error) {
       this.utils.logError(error);
       process.exit(1);
@@ -41,6 +42,8 @@ export class MainMenu {
       console.log('Sorry there exist no classroom. Please add one!');
       process.exit(1);
     }
+
+    
 
     console.clear();
     await util.inquirer

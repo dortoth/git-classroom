@@ -1,13 +1,13 @@
 import type { IPlatform } from './platform.js';
 
-type Role = 'member' | 'admin';
+type Role = 'member' | 'admin' | 30 | 40 | 50;
 
 export interface IService {
   loadOrganization(token: string): Promise<string[]>;
-  listOrgaMembers(platform: IPlatform): Promise<{ name: string; role: string }[]>;
-  listOrgaAdmins(platform: IPlatform): Promise<{ name: string; role: string }[]>;
+  listOrgaMembers(platform: IPlatform): Promise<{ name: string; userId?: number; role: string }[]>;
+  listOrgaAdmins(platform: IPlatform): Promise<{ name: string; userId?: number; role: string }[]>;
   createNewInvitation(platform: IPlatform, email: string, role: Role): Promise<void>;
-  removeUserFromOrg(platform: IPlatform, username: string): Promise<void>;
+  removeUserFromOrg(platform: IPlatform, user: string | number): Promise<void>;
 
   createTemplateRepository(
     platform: IPlatform,

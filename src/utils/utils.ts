@@ -24,18 +24,23 @@ export class Utils {
   }
 
   logError(error: unknown) {
-    console.log('Something went wrong...');
-    console.log('Please try again!');
+    console.error('Something went wrong...');
+    console.error('Please try again!');
 
     if (axios.isAxiosError(error)) {
-      const status = error.response
-        ? `${error.response.status} ${error.response.statusText}`
-        : error.message;
-      console.log(status);
+      console.error(error.stack ?? error.message);
+
+      if (error.response) {
+        console.error(
+          `HTTP ${error.response.status} ${error.response.statusText}`,
+        );
+        console.error('Response data:');
+        console.dir(error.response.data, { depth: null });
+      }
     } else if (error instanceof Error) {
-      console.log(error.message);
+      console.error(error.stack ?? error.message);
     } else {
-      console.log(String(error));
+      console.dir(error, { depth: null });
     }
   }
 

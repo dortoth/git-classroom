@@ -48,7 +48,7 @@ export class GitHubService implements IService {
   async getMembersByRole(
     platform: IPlatform,
     role: 'member' | 'admin',
-  ): Promise<{ name: string; role: string }[]> {
+  ): Promise<{ name: string; userId?: number; role: string }[]> {
     const res = await axios.get<{ login: string }[]>(
       `${GITHUB_API_URL}/orgs/${platform.owner}/members`,
       {
@@ -63,15 +63,15 @@ export class GitHubService implements IService {
     return res.data.map((m) => ({ name: m.login, role }));
   }
 
-  async listOrgaMembers(platform: IPlatform): Promise<{ name: string; role: string }[]> {
+  async listOrgaMembers(platform: IPlatform): Promise<{ name: string; userId?: number; role: string }[]> {
     return this.getMembersByRole(platform, 'member');
   }
 
-  async listOrgaAdmins(platform: IPlatform): Promise<{ name: string; role: string }[]> {
+  async listOrgaAdmins(platform: IPlatform): Promise<{ name: string; userId?: number; role: string }[]> {
     return this.getMembersByRole(platform, 'admin');
   }
 
-  async createNewInvitation(platform: IPlatform, email: string, role: string) {
+  async createNewInvitation(platform: IPlatform, email: string, role: 'member' | 'admin') {
     await axios.post(
       `${GITHUB_API_URL}/orgs/${platform.owner}/invitations`,
       { email: email, role: role },
@@ -84,7 +84,7 @@ export class GitHubService implements IService {
     );
   }
 
-  async removeUserFromOrg(platform: IPlatform, username: string) {
+  async removeUserFromOrg(platform: IPlatform, username: string | number) {
     await axios.delete(`${GITHUB_API_URL}/orgs/${platform.owner}/memberships/${username}`, {
       headers: {
         Authorization: `Bearer ${platform.token}`,

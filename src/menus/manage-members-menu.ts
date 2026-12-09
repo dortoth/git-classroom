@@ -55,7 +55,13 @@ export class ManageMembersMenu {
       table.addColumn('Username');
       table.addColumn('Role');
       member.forEach((m) => table.addRow([m.name, 'Student']));
-      admin.forEach((a) => table.addRow([a.name, 'Teacher']));
+      admin.forEach((a) => {
+        if (platform.provider === 'GitHub') {
+          table.addRow([a.name, 'Teacher']);
+        } else {
+          table.addRow([a.name, a.role === 'co-teacher' ? 'Co Teacher' : 'Main Teacher (Admin)']);
+        }
+      });
       console.log(table.render());
       console.log('\n');
     } catch (error) {
@@ -74,7 +80,7 @@ export class ManageMembersMenu {
         ? [
             { name: 'Student', value: '30' },
             { name: 'Co Teacher', value: '40' },
-            { name: 'Teacher', value: '50' },
+            { name: 'Main Teacher (Admin)', value: '50' },
           ]
         : [
             { name: 'Student', value: 'direct_member' },
@@ -114,7 +120,7 @@ export class ManageMembersMenu {
 
   private async removeClassroomMember(platform: IPlatform, service: IService) {
     console.clear();
-    let users: { name: string; role: string }[];
+    let users: { name: string; userId?: number; role: string }[];
     try {
       const members = await service.listOrgaMembers(platform);
       const admins = await service.listOrgaAdmins(platform);
@@ -131,20 +137,23 @@ export class ManageMembersMenu {
       return;
     }
 
-    const { deleteUsers } = await util.inquirer.prompt<{ deleteUsers: string[] }>(
+    const { deleteUsers } = await util.inquirer.prompt<{ deleteUsers: { name: string; userId?: number; role: string }[] }>(
       iP.checkbox(
         'deleteUsers',
         'Please select the user(s) you want to remove. (Space = select, Enter = confirm)',
-        users.map((u) => u.name),
+        users.map((u) => ({ name: u.name, value: u })),
       ),
     );
 
-    for (const username of deleteUsers) {
+    for (const user of deleteUsers) {
       try {
-        await service.removeUserFromOrg(platform, username);
-        console.log(`${username} was removed.`);
+        await service.removeUserFromOrg(
+          platform,
+          platform.provider === 'GitLab' && user.userId ? user.userId : user.name,
+        );
+        console.log(`${user.name} was removed.`);
       } catch (error) {
-        console.log(`Removing ${username} failed.`);
+        console.log(`Removing ${user.name} failed.`);
         this.utils.logError(error);
       }
     }

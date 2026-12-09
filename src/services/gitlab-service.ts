@@ -1,13 +1,12 @@
 import axios from 'axios';
-import { GITLAB_LOGIN } from '../config/config.js';
+import { GITLAB_API_URL, GITLAB_LOGIN } from '../config/config.js';
 import type { IService } from '../config/interfaces/service.js';
 import type { IPlatform } from '../config/interfaces/platform.js';
+import { access } from 'node:fs';
 
 export class GitLabService implements IService {
   //-------------- GitLab Login --------------------
   async requestGitLabToken(deviceCode: string) {
-    // GitLab antwortet bei "authorization_pending" mit einem Fehlerstatus.
-    // Darum keine Exception werfen, sondern pollForToken entscheiden lassen.
     const response = await axios.post(
       GITLAB_LOGIN.tokenUrl,
       {
@@ -33,21 +32,73 @@ export class GitLabService implements IService {
     return res.data;
   }
 
-  loadOrganization(token: string): Promise<string[]> {
-    throw new Error('Method not implemented.');
+  //-------------- GitLab Main Menu --------------------
+  async loadOrganization(token: string): Promise<string[]> {
+    const res = await axios.get(`${GITLAB_API_URL}/groups`, {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    return res.data.map((org: { name: string }) => org.name);
   }
-  listOrgaMembers(platform: IPlatform): Promise<{ name: string; role: string }[]> {
-    throw new Error('Method not implemented.');
+
+  //-------------- GitLab Manage Members --------------------
+  async listOrgaMembers(platform: IPlatform): Promise<{ name: string; userId?: number; role: string }[]> {
+    const res = await axios.get(`${GITLAB_API_URL}/groups/${platform.owner}/members`, {
+      headers: {
+        Authorization: `Bearer ${platform.token}`,
+      },
+    });
+
+    return res.data
+      .filter((mem: { access_level: number }) => mem.access_level === 30)
+      .map((mem: { username: string; id: number }) => ({
+        name: mem.username,
+        userId: mem.id,
+        role: 'member',
+      }));
   }
-  listOrgaAdmins(platform: IPlatform): Promise<{ name: string; role: string }[]> {
-    throw new Error('Method not implemented.');
+
+  async listOrgaAdmins(platform: IPlatform): Promise<{ name: string; userId?: number; role: string }[]> {
+    const res = await axios.get(`${GITLAB_API_URL}/groups/${platform.owner}/members`, {
+      headers: {
+        Authorization: `Bearer ${platform.token}`,
+      },
+    });
+
+    return res.data
+      .filter((mem: { access_level: number }) => mem.access_level === 40 || mem.access_level === 50)
+      .map((mem: { username: string; access_level: number; id: number }) => ({
+        name: mem.username,
+        userId: mem.id,
+        role: mem.access_level === 50 ? 'admin' : 'co-teacher',
+      }));
   }
-  createNewInvitation(platform: IPlatform, email: string, role: 'member' | 'admin'): Promise<void> {
-    throw new Error('Method not implemented.');
+
+  async createNewInvitation(platform: IPlatform, email: string, role: 50 | 40 | 30): Promise<void> {
+    await axios.post(
+      `${GITLAB_API_URL}/groups/${platform.owner}/invitations`,
+      {
+        email: email,
+        access_level: role,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+        },
+      },
+    );
   }
-  removeUserFromOrg(platform: IPlatform, username: string): Promise<void> {
-    throw new Error('Method not implemented.');
+
+  async removeUserFromOrg(platform: IPlatform, userId: string | number): Promise<void> {
+    await axios.delete(`${GITLAB_API_URL}/groups/${platform.owner}/members/${userId}`, {
+      headers: {
+        Authorization: `Bearer ${platform.token}`,
+      },
+    });
   }
+
   createTemplateRepository(
     platform: IPlatform,
     repoName: string,

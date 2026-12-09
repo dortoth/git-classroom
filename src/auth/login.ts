@@ -78,7 +78,7 @@ export class Login {
       const answer = await util.inquirer.prompt(
         iP.rawList('loginOptions', 'With which platform would you like to login?', [
           { name: 'GitHub', value: 'hub' },
-          { name: 'GitLab', value: 'lad' },
+          { name: 'GitLab', value: 'lab' },
           { name: 'Nothing', value: 'non' },
         ]),
       );
