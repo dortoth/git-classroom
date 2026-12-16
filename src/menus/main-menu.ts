@@ -43,8 +43,6 @@ export class MainMenu {
       process.exit(1);
     }
 
-    
-
     console.clear();
     await util.inquirer
       .prompt(
@@ -58,7 +56,8 @@ export class MainMenu {
         ),
       )
       .then(async (answer) => {
-        platform.owner = answer['organization'];
+        platform.owner = answer['organization'].name;
+        platform.id = answer['organization'].id;
         await this.openClassroomMenu(platform, service);
       });
   }

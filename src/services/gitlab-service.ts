@@ -33,18 +33,20 @@ export class GitLabService implements IService {
   }
 
   //-------------- GitLab Main Menu --------------------
-  async loadOrganization(token: string): Promise<string[]> {
+  async loadOrganization(token: string): Promise<{ name: string; id?: number }[]> {
     const res = await axios.get(`${GITLAB_API_URL}/groups`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
     });
 
-    return res.data.map((org: { name: string }) => org.name);
+    return res.data.map((org: { name: string; id: number }) => ({ name: org.name, id: org.id }));
   }
 
   //-------------- GitLab Manage Members --------------------
-  async listOrgaMembers(platform: IPlatform): Promise<{ name: string; userId?: number; role: string }[]> {
+  async listOrgaMembers(
+    platform: IPlatform,
+  ): Promise<{ name: string; userId?: number; role: string }[]> {
     const res = await axios.get(`${GITLAB_API_URL}/groups/${platform.owner}/members`, {
       headers: {
         Authorization: `Bearer ${platform.token}`,
@@ -60,7 +62,9 @@ export class GitLabService implements IService {
       }));
   }
 
-  async listOrgaAdmins(platform: IPlatform): Promise<{ name: string; userId?: number; role: string }[]> {
+  async listOrgaAdmins(
+    platform: IPlatform,
+  ): Promise<{ name: string; userId?: number; role: string }[]> {
     const res = await axios.get(`${GITLAB_API_URL}/groups/${platform.owner}/members`, {
       headers: {
         Authorization: `Bearer ${platform.token}`,
@@ -98,6 +102,8 @@ export class GitLabService implements IService {
       },
     });
   }
+
+  async createSubGroup(platform: IPlatform, ) {}
 
   createTemplateRepository(
     platform: IPlatform,

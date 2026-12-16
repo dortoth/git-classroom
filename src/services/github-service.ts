@@ -34,7 +34,7 @@ export class GitHubService implements IService {
 
   // ----------- GitHub Menu ------------------
 
-  async loadOrganization(token: string) {
+  async loadOrganization(token: string): Promise<{ name: string; id?: number }[]> {
     const res = await axios.get(`${GITHUB_API_URL}/user/orgs`, {
       headers: {
         Authorization: `Bearer ${token}`,
@@ -42,7 +42,7 @@ export class GitHubService implements IService {
       },
     });
 
-    return res.data.map((org: { login: string }) => org.login);
+    return res.data.map((org: { name: string; id: number }) => ({ name: org.name, id: org.id }));
   }
 
   async getMembersByRole(
@@ -63,11 +63,15 @@ export class GitHubService implements IService {
     return res.data.map((m) => ({ name: m.login, role }));
   }
 
-  async listOrgaMembers(platform: IPlatform): Promise<{ name: string; userId?: number; role: string }[]> {
+  async listOrgaMembers(
+    platform: IPlatform,
+  ): Promise<{ name: string; userId?: number; role: string }[]> {
     return this.getMembersByRole(platform, 'member');
   }
 
-  async listOrgaAdmins(platform: IPlatform): Promise<{ name: string; userId?: number; role: string }[]> {
+  async listOrgaAdmins(
+    platform: IPlatform,
+  ): Promise<{ name: string; userId?: number; role: string }[]> {
     return this.getMembersByRole(platform, 'admin');
   }
 
