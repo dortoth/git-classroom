@@ -48,27 +48,19 @@ export class TemplateRepositoryMenu {
           console.log(`Sorry the template name cant be empty - please try again!`);
           await this.util.wait(2000);
           await this.openTemplateRepositoryMenu(platform, service);
+          return;
         }
         try {
           const shouldHaveReadme = await util.inquirer.prompt(
             iP.confirm('emptyTR', 'Should the new template repository have a README?'),
           );
-          let isTemplate = false;
-          let data;
+          const withReadme: boolean = shouldHaveReadme['emptyTR'];
 
-          if (!shouldHaveReadme['emptyTR']) {
-            data = await service.createTemplateRepository(
-              platform,
-              answer['templateRepo'],
-              isTemplate,
-            );
-          } else {
-            data = await service.createTemplateRepository(
-              platform,
-              answer['templateRepo'],
-              (isTemplate = true),
-            );
-          }
+          const data = await service.createTemplateRepository(
+            platform,
+            answer['templateRepo'],
+            withReadme,
+          );
 
           console.log(`Template Repository sucessfully created. (${data})`);
           await this.util.askReturnOrExit(
@@ -88,7 +80,7 @@ export class TemplateRepositoryMenu {
     console.clear();
     let data;
     try {
-      data = await service.loadAllRepos(platform);
+      data = await service.loadTemplateRepos(platform);
     } catch (error) {
       console.log(`Sorry there was a error. Please try again`);
       await this.openTemplateRepositoryMenu(platform, service);

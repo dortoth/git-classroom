@@ -114,7 +114,7 @@ export class StudentRepositoryMenu {
     let data;
 
     try {
-      data = await service.loadAllRepos(platform);
+      data = await service.loadTemplateRepos(platform);
     } catch (error) {
       this.utils.logError(error);
       await this.returnOrExit(platform, service);
@@ -202,16 +202,14 @@ export class StudentRepositoryMenu {
     await this.utils.wait(500);
 
     try {
-      data = await service.loadAllRepos(platform);
+      data = await service.loadStudentRepos(platform);
     } catch (error) {
       this.utils.logError(error);
       await this.returnOrExit(platform, service);
       return;
     }
 
-    const repoNames = data.filter((repo) => repo.isTemplate === false).map((repo) => repo.name);
-
-    if (repoNames.length === 0) {
+    if (data.length === 0) {
       console.log('Sorry, there are no student repositories yet.');
       await this.returnOrExit(platform, service);
       return;
@@ -221,7 +219,7 @@ export class StudentRepositoryMenu {
       iP.checkbox(
         'repos',
         'Please select the repositories for the pull request (you can select more than one)',
-        repoNames,
+        data,
       ),
     );
 

@@ -34,7 +34,7 @@ export class GitHubService implements IService {
 
   // ----------- GitHub Menu ------------------
 
-  async loadOrganization(token: string): Promise<{ name: string; id?: number }[]> {
+  async loadOrganization(token: string): Promise<{ name: string; id?: number; url: string }[]> {
     const res = await axios.get(`${GITHUB_API_URL}/user/orgs`, {
       headers: {
         Authorization: `Bearer ${token}`,
@@ -42,7 +42,11 @@ export class GitHubService implements IService {
       },
     });
 
-    return res.data.map((org: { name: string; id: number }) => ({ name: org.name, id: org.id }));
+    return res.data.map((org: { login: string; id: number }) => ({
+      name: org.login,
+      id: org.id,
+      url: `https://github.com/${org.login}`,
+    }));
   }
 
   async getMembersByRole(
@@ -102,14 +106,14 @@ export class GitHubService implements IService {
   async createTemplateRepository(
     platform: IPlatform,
     repoName: string,
-    isTemplate: boolean,
+    withReadme = false,
   ): Promise<string> {
     const res = await axios.post(
       `${GITHUB_API_URL}/orgs/${platform.owner}/repos`,
       {
         name: repoName,
         is_template: true,
-        auto_init: isTemplate,
+        auto_init: withReadme,
       },
       {
         headers: {
@@ -121,20 +125,20 @@ export class GitHubService implements IService {
     return res.data.html_url;
   }
 
-  async loadAllRepos(platform: IPlatform) {
+  async loadTemplateRepos(platform: IPlatform) {
     const res = await axios.get(`${GITHUB_API_URL}/orgs/${platform.owner}/repos`, {
       headers: {
         Authorization: `Bearer ${platform.token}`,
         Accept: 'application/vnd.github+json',
       },
     });
-    return res.data.map(
-      (repo: { name: string; owner: { login: string }; is_template: boolean }) => ({
+    return res.data
+      .filter((repo: { is_template: boolean }) => repo.is_template)
+      .map((repo: { name: string; owner: { login: string }; is_template: boolean }) => ({
         name: repo.name,
         owner: repo.owner.login,
         isTemplate: repo.is_template,
-      }),
-    );
+      }));
   }
 
   private contentsUrl(platform: IPlatform, repoName: string, path = '') {
@@ -269,6 +273,24 @@ export class GitHubService implements IService {
         },
       },
     );
+  }
+
+  async loadStudentRepos(
+    platform: IPlatform,
+  ): Promise<{ name: string; owner: string; isTemplate: boolean }[]> {
+    const res = await axios.get(`${GITHUB_API_URL}/orgs/${platform.owner}/repos`, {
+      headers: {
+        Authorization: `Bearer ${platform.token}`,
+        Accept: 'application/vnd.github+json',
+      },
+    });
+    return res.data
+      .filter((repo: { is_template: boolean }) => !repo.is_template)
+      .map((repo: { name: string; owner: { login: string }; is_template: boolean }) => ({
+        name: repo.name,
+        owner: repo.owner.login,
+        isTemplate: repo.is_template,
+      }));
   }
 
   async createNewPullRequest(platform: IPlatform, repoName: string) {

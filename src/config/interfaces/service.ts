@@ -3,7 +3,7 @@ import type { IPlatform } from './platform.js';
 type Role = 'member' | 'admin' | 30 | 40 | 50;
 
 export interface IService {
-  loadOrganization(token: string): Promise<{ name: string; id?: number }[]>;
+  loadOrganization(token: string): Promise<{ name: string; id?: number; url: string }[]>;
   listOrgaMembers(platform: IPlatform): Promise<{ name: string; userId?: number; role: string }[]>;
   listOrgaAdmins(platform: IPlatform): Promise<{ name: string; userId?: number; role: string }[]>;
   createNewInvitation(platform: IPlatform, email: string, role: Role): Promise<void>;
@@ -12,9 +12,12 @@ export interface IService {
   createTemplateRepository(
     platform: IPlatform,
     repoName: string,
-    isTemplate?: boolean,
+    withReadme?: boolean,
   ): Promise<string>;
-  loadAllRepos(
+  loadTemplateRepos(
+    platform: IPlatform,
+  ): Promise<{ name: string; owner: string; isTemplate: boolean }[]>;
+  loadStudentRepos(
     platform: IPlatform,
   ): Promise<{ name: string; owner: string; isTemplate: boolean }[]>;
   listAllContestOfRepo(

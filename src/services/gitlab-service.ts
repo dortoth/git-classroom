@@ -1,8 +1,7 @@
 import axios from 'axios';
-import { GITLAB_API_URL, GITLAB_LOGIN } from '../config/config.js';
+import { GITHUB_API_URL, GITLAB_API_URL, GITLAB_LOGIN } from '../config/config.js';
 import type { IService } from '../config/interfaces/service.js';
 import type { IPlatform } from '../config/interfaces/platform.js';
-import { access } from 'node:fs';
 
 export class GitLabService implements IService {
   //-------------- GitLab Login --------------------
@@ -33,14 +32,18 @@ export class GitLabService implements IService {
   }
 
   //-------------- GitLab Main Menu --------------------
-  async loadOrganization(token: string): Promise<{ name: string; id?: number }[]> {
+  async loadOrganization(token: string): Promise<{ name: string; id?: number; url: string }[]> {
     const res = await axios.get(`${GITLAB_API_URL}/groups`, {
       headers: {
         Authorization: `Bearer ${token}`,
       },
     });
 
-    return res.data.map((org: { name: string; id: number }) => ({ name: org.name, id: org.id }));
+    return res.data.map((org: { name: string; id: number; web_url: string }) => ({
+      name: org.name,
+      id: org.id,
+      url: org.web_url,
+    }));
   }
 
   //-------------- GitLab Manage Members --------------------
@@ -103,30 +106,89 @@ export class GitLabService implements IService {
     });
   }
 
-  async createSubGroup(platform: IPlatform, ) {}
+  //-------------- GitLab Template Repository --------------------
+  private async getOrCreateTemplateSubGroup(platform: IPlatform): Promise<number> {
+    const res = await axios.get(`${GITLAB_API_URL}/groups/${platform.id}/subgroups?per_page=100`, {
+      headers: {
+        Authorization: `Bearer ${platform.token}`,
+      },
+    });
 
-  createTemplateRepository(
+    const subGroup = res.data.find((group: { path: string }) => group.path === 'template');
+    if (subGroup) return subGroup.id;
+
+    const created = await axios.post(
+      `${GITLAB_API_URL}/groups`,
+      {
+        name: 'template',
+        path: 'template',
+        parent_id: platform.id,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+        },
+      },
+    );
+    return created.data.id;
+  }
+
+  async createTemplateRepository(
     platform: IPlatform,
     repoName: string,
-    isTemplate?: boolean,
+    withReadme = false,
   ): Promise<string> {
-    throw new Error('Method not implemented.');
+    const subGroupId = await this.getOrCreateTemplateSubGroup(platform);
+
+    const res = await axios.post(
+      `${GITLAB_API_URL}/projects`,
+      {
+        name: repoName,
+        namespace_id: subGroupId,
+        initialize_with_readme: withReadme,
+      },
+      {
+        headers: { Authorization: `Bearer ${platform.token}` },
+      },
+    );
+    return res.data.web_url;
   }
-  loadAllRepos(
+
+  async loadTemplateRepos(
     platform: IPlatform,
   ): Promise<{ name: string; owner: string; isTemplate: boolean }[]> {
-    throw new Error('Method not implemented.');
+    const subGroupId = await this.getOrCreateTemplateSubGroup(platform);
+
+    const res = await axios.get(`${GITLAB_API_URL}/groups/${subGroupId}/projects?per_page=100`, {
+      headers: {
+        Authorization: `Bearer ${platform.token}`,
+      },
+    });
+
+    return res.data.map((repo: { name: string; namespace: { full_path: string } }) => ({
+      name: repo.name,
+      owner: repo.namespace.full_path,
+      isTemplate: true,
+    }));
   }
-  listAllContestOfRepo(
+
+  async listAllContestOfRepo(
     platform: IPlatform,
     repoName: string,
     path?: string,
   ): Promise<{ name: string; path: string; type: 'file' | 'dir'; sha?: string }[]> {
-    throw new Error('Method not implemented.');
+    const res = await axios.get(`${GITLAB_API_URL}/projects/${platform.id}/${repoName}/tree`, {
+      headers: {
+        Authorization: `Bearer ${platform.token}`,
+      },
+    });
+    return res.data;
   }
+
   getFileContent(platform: IPlatform, repoName: string, path: string): Promise<string> {
     throw new Error('Method not implemented.');
   }
+
   updateFileContent(
     platform: IPlatform,
     repoName: string,
@@ -137,6 +199,7 @@ export class GitLabService implements IService {
   ): Promise<void> {
     throw new Error('Method not implemented.');
   }
+
   deleteFile(
     platform: IPlatform,
     repoName: string,
@@ -146,6 +209,7 @@ export class GitLabService implements IService {
   ): Promise<void> {
     throw new Error('Method not implemented.');
   }
+
   createRepoFromTemplate(
     platform: IPlatform,
     templateRepoOwner: string,
@@ -154,9 +218,11 @@ export class GitLabService implements IService {
   ): Promise<void> {
     throw new Error('Method not implemented.');
   }
+
   createFeedbackBranch(platform: IPlatform, repoName: string): Promise<void> {
     throw new Error('Method not implemented.');
   }
+
   addStudentToRepo(
     platform: IPlatform,
     repoName: string,
@@ -165,6 +231,15 @@ export class GitLabService implements IService {
   ): Promise<void> {
     throw new Error('Method not implemented.');
   }
+
+  async loadStudentRepos(
+    platform: IPlatform,
+  ): Promise<{ name: string; owner: string; isTemplate: boolean }[]> {
+    const studentRepos = await axios.get(``);
+    //TODO
+    return [];
+  }
+
   createNewPullRequest(platform: IPlatform, repoName: string): Promise<number> {
     throw new Error('Method not implemented.');
   }

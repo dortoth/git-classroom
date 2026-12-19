@@ -50,7 +50,7 @@ export class MainMenu {
           'organization',
           'Select a Classroom:',
           data.map((classroom) => ({
-            name: `${classroom} (https://github.com/${classroom})`,
+            name: `${classroom.name} (${classroom.url})`,
             value: classroom,
           })),
         ),
