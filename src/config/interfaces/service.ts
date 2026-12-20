@@ -1,4 +1,7 @@
 import type { IPlatform } from './platform.js';
+import type { IRepoFile } from './repository-files.js';
+import type { IRepository } from './repository.js';
+import type { IFileChange } from './files.js';
 
 type Role = 'member' | 'admin' | 30 | 40 | 50;
 
@@ -14,29 +17,19 @@ export interface IService {
     repoName: string,
     withReadme?: boolean,
   ): Promise<string>;
-  loadTemplateRepos(
-    platform: IPlatform,
-  ): Promise<{ name: string; owner: string; isTemplate: boolean }[]>;
-  loadStudentRepos(
-    platform: IPlatform,
-  ): Promise<{ name: string; owner: string; isTemplate: boolean }[]>;
-  listAllContestOfRepo(
-    platform: IPlatform,
-    repoName: string,
-    path?: string,
-  ): Promise<{ name: string; path: string; type: 'file' | 'dir'; sha?: string }[]>;
-  getFileContent(platform: IPlatform, repoName: string, path: string): Promise<string>;
+  loadTemplateRepos(platform: IPlatform): Promise<IRepository[]>;
+  loadStudentRepos(platform: IPlatform): Promise<IRepository[]>;
+  listAllContestOfRepo(platform: IPlatform, repo: IRepository, path?: string): Promise<IRepoFile[]>;
+  getFileContent(platform: IPlatform, repo: IRepository, path: string): Promise<string>;
   updateFileContent(
     platform: IPlatform,
-    repoName: string,
-    path: string,
-    message: string,
-    content: string,
-    sha?: string,
+    repo: IRepository,
+    file: IFileChange,
+    isUpdate?: boolean,
   ): Promise<void>;
   deleteFile(
     platform: IPlatform,
-    repoName: string,
+    repo: IRepository,
     path: string,
     message: string,
     sha?: string,
@@ -44,16 +37,15 @@ export interface IService {
 
   createRepoFromTemplate(
     platform: IPlatform,
-    templateRepoOwner: string,
-    templateRepo: string,
+    template: IRepository,
     nameOfNewRepo: string,
-  ): Promise<void>;
-  createFeedbackBranch(platform: IPlatform, repoName: string): Promise<void>;
+  ): Promise<IRepository>;
+  createFeedbackBranch(platform: IPlatform, repo: IRepository): Promise<void>;
   addStudentToRepo(
     platform: IPlatform,
-    repoName: string,
+    repo: IRepository,
     userName: string,
     role?: Role,
   ): Promise<void>;
-  createNewPullRequest(platform: IPlatform, repoName: string): Promise<number>;
+  createNewPullRequest(platform: IPlatform, repo: IRepository): Promise<number>;
 }

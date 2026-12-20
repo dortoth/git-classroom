@@ -1,6 +1,8 @@
 import * as util from '../utils/utils.js';
 import * as iP from '../utils/inquirer-methodes.js';
 import type { IPlatform } from '../config/interfaces/platform.js';
+import type { IFileChange } from '../config/interfaces/files.js';
+import type { IRepository } from '../config/interfaces/repository.js';
 import type { MainMenu } from './main-menu.js';
 import type { GitHubService } from '../services/github-service.js';
 import type { IService } from '../config/interfaces/service.js';
@@ -45,7 +47,7 @@ export class TemplateRepositoryMenu {
       .prompt(iP.input('templateRepo', 'Please enter the name of the template repository \n'))
       .then(async (answer) => {
         if (answer['templateRepo'] === '') {
-          console.log(`Sorry the template name cant be empty - please try again!`);
+          console.log(util.colors.red(`Sorry the template name cant be empty - please try again!`));
           await this.util.wait(2000);
           await this.openTemplateRepositoryMenu(platform, service);
           return;
@@ -62,14 +64,14 @@ export class TemplateRepositoryMenu {
             withReadme,
           );
 
-          console.log(`Template Repository sucessfully created. (${data})`);
+          console.log(util.colors.green(`Template Repository sucessfully created. (${data})`));
           await this.util.askReturnOrExit(
             () => this.openTemplateRepositoryMenu(platform, service),
             'Template Repository Menu',
           );
         } catch (error) {
           if (util.isPromptCancel(error)) throw error;
-          console.log(`Sorry that didnt work - please try again!`);
+          console.log(util.colors.red(`Sorry that didnt work - please try again!`));
           await this.util.wait(2000);
           await this.openTemplateRepositoryMenu(platform, service);
         }
@@ -82,13 +84,15 @@ export class TemplateRepositoryMenu {
     try {
       data = await service.loadTemplateRepos(platform);
     } catch (error) {
-      console.log(`Sorry there was a error. Please try again`);
+      console.log(util.colors.red(`Sorry there was a error. Please try again`));
+      await this.util.wait(2000);
       await this.openTemplateRepositoryMenu(platform, service);
       return;
     }
 
     if (data.length === 0) {
-      console.log('Sorry there exist no template repository. Please add one!');
+      console.log(util.colors.red('Sorry there exist no template repository. Please add one!'));
+      await this.util.wait(2000);
       await this.openTemplateRepositoryMenu(platform, service);
       return;
     }
@@ -97,28 +101,28 @@ export class TemplateRepositoryMenu {
       iP.list(
         'tempalteRepo',
         'Select a Template Repo:',
-        data.map((templateRepo: { name: string }) => ({
+        data.map((templateRepo) => ({
           name: templateRepo.name,
-          value: templateRepo.name,
+          value: templateRepo,
         })),
       ),
     );
 
-    const repoName = tempalteRepos['tempalteRepo'];
+    const repo: IRepository = tempalteRepos['tempalteRepo'];
 
     await this.util.runActionMenu(
       [
         {
           name: 'Do you want to create a new File?',
-          value: () => this.createNewFileForTR(platform, service, repoName),
+          value: () => this.createNewFileForTR(platform, service, repo),
         },
         {
           name: 'Edit a existing File',
-          value: () => this.listAllFilesAndEdit(platform, service, repoName),
+          value: () => this.listAllFilesAndEdit(platform, service, repo),
         },
         {
           name: 'Delete a existing File',
-          value: () => this.listAllFilesAndDelete(platform, service, repoName),
+          value: () => this.listAllFilesAndDelete(platform, service, repo),
         },
         {
           name: 'Return to Template Repository Menu',
@@ -130,10 +134,13 @@ export class TemplateRepositoryMenu {
     );
   }
 
-  private async listAllFilesAndEdit(platform: IPlatform, service: IService, repoName: string) {
+  private async listAllFilesAndEdit(platform: IPlatform, service: IService, repo: IRepository) {
     console.log();
     try {
-      const res = await service.listAllContestOfRepo(platform, repoName);
+      const res = (await service.listAllContestOfRepo(platform, repo)).filter(
+        (file) => file.type === 'file',
+      );
+      if (res.length === 0) throw new Error('No files in repository');
 
       await util.inquirer
         .prompt(
@@ -147,23 +154,28 @@ export class TemplateRepositoryMenu {
           ),
         )
         .then(async (answer) => {
-          await this.editFile(platform, service, repoName, answer['file'].path, answer['file'].sha);
+          await this.editFile(platform, service, repo, answer['file'].path, answer['file'].sha);
         });
     } catch (error) {
       if (util.isPromptCancel(error)) throw error;
-      console.log('Sorry it seems like there is no existing file - please add one');
+      console.log(
+        util.colors.red('Sorry it seems like there is no existing file - please add one'),
+      );
       await this.util.wait(2000);
       await this.openTemplateRepositoryMenu(platform, service);
     }
   }
 
-  private async listAllFilesAndDelete(platform: IPlatform, service: IService, repoName: string) {
+  private async listAllFilesAndDelete(platform: IPlatform, service: IService, repo: IRepository) {
     console.log();
     let res;
     try {
-      res = await service.listAllContestOfRepo(platform, repoName);
+      res = (await service.listAllContestOfRepo(platform, repo)).filter(
+        (file) => file.type === 'file',
+      );
+      if (res.length === 0) throw new Error('No files in repository');
     } catch (error) {
-      console.log('Sorry it seems like there is no existing file.');
+      console.log(util.colors.red('Sorry it seems like there is no existing file.'));
       await this.util.wait(2000);
       await this.openTemplateRepositoryMenu(platform, service);
       return;
@@ -195,10 +207,10 @@ export class TemplateRepositoryMenu {
     );
 
     try {
-      await service.deleteFile(platform, repoName, file.path, res1['enterMessageOfFile'], file.sha);
-      console.log('The file ' + file.path + ' was successfully deleted.');
+      await service.deleteFile(platform, repo, file.path, res1['enterMessageOfFile'], file.sha);
+      console.log(util.colors.green('The file ' + file.path + ' was successfully deleted.'));
     } catch (error) {
-      console.log('Sorry, deleting the file ' + file.path + ' failed.');
+      console.log(util.colors.red('Sorry, deleting the file ' + file.path + ' failed.'));
       this.util.logError(error);
     }
 
@@ -211,16 +223,17 @@ export class TemplateRepositoryMenu {
   private async editFile(
     platform: IPlatform,
     service: IService,
-    repoName: string,
+    repo: IRepository,
     path: string,
     sha: string,
   ) {
-    const currentContent = await service.getFileContent(platform, repoName, path);
+    const currentContent = await service.getFileContent(platform, repo, path);
     const { message, content } = await this.askMessageAndContent(currentContent);
 
     try {
-      await service.updateFileContent(platform, repoName, path, message, content, sha);
-      console.log(`The content was sucessfully changed`);
+      const file: IFileChange = { path, message, content, sha };
+      await service.updateFileContent(platform, repo, file, true);
+      console.log(util.colors.green(`The content was sucessfully changed`));
 
       await this.util.askReturnOrExit(
         () => this.openTemplateRepositoryMenu(platform, service),
@@ -228,11 +241,15 @@ export class TemplateRepositoryMenu {
       );
     } catch (error) {
       if (util.isPromptCancel(error)) throw error;
-      console.log(error);
+      console.log(util.colors.red('Sorry, editing the file ' + path + ' failed.'));
+      await this.util.askReturnOrExit(
+        () => this.openTemplateRepositoryMenu(platform, service),
+        'Template Repository Menu',
+      );
     }
   }
 
-  private async createNewFileForTR(platform: IPlatform, service: IService, repoName: string) {
+  private async createNewFileForTR(platform: IPlatform, service: IService, repo: IRepository) {
     const resPath = await util.inquirer.prompt(
       iP.input(
         'enterPathOfFile',
@@ -242,7 +259,7 @@ export class TemplateRepositoryMenu {
     const path = resPath['enterPathOfFile'].trim();
 
     if (path === '') {
-      console.log('Sorry the path cant be empty - please try again!');
+      console.log(util.colors.red('Sorry the path cant be empty - please try again!'));
       await this.util.wait(2000);
       await this.openTemplateRepositoryMenu(platform, service);
       return;
@@ -251,10 +268,10 @@ export class TemplateRepositoryMenu {
     const { message, content } = await this.askMessageAndContent();
 
     try {
-      await service.updateFileContent(platform, repoName, path, message, content);
-      console.log(`The file ${path} was successfully created`);
+      await service.updateFileContent(platform, repo, { path, message, content }, false);
+      console.log(util.colors.green(`The file ${path} was successfully created`));
     } catch (error) {
-      console.log('Sorry there was a error please try again');
+      console.log(util.colors.red('Sorry there was a error please try again'));
     }
 
     await this.util.askReturnOrExit(

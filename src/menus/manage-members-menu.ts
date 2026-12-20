@@ -110,9 +110,9 @@ export class ManageMembersMenu {
     for (const email of emails) {
       try {
         await service.createNewInvitation(platform, email, role);
-        console.log(`Invitation sent to ${email}.`);
+        console.log(util.colors.green(`Invitation sent to ${email}.`));
       } catch (error) {
-        console.log(`Invitation for ${email} failed.`);
+        console.log(util.colors.red(`Invitation for ${email} failed.`));
       }
     }
     await this.returnOrExit(platform, service);
@@ -132,7 +132,7 @@ export class ManageMembersMenu {
     }
 
     if (users.length === 0) {
-      console.log('Sorry, there are no members in your organisation.');
+      console.log(util.colors.red('Sorry, there are no members in your organisation.'));
       await this.returnOrExit(platform, service);
       return;
     }
@@ -151,9 +151,9 @@ export class ManageMembersMenu {
           platform,
           platform.provider === 'GitLab' && user.userId ? user.userId : user.name,
         );
-        console.log(`${user.name} was removed.`);
+        console.log(util.colors.green(`${user.name} was removed.`));
       } catch (error) {
-        console.log(`Removing ${user.name} failed.`);
+        console.log(util.colors.red(`Removing ${user.name} failed.`));
         this.utils.logError(error);
       }
     }

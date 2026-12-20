@@ -39,7 +39,7 @@ export class MainMenu {
     }
 
     if (data.length === 0) {
-      console.log('Sorry there exist no classroom. Please add one!');
+      console.log(util.colors.red('Sorry there exist no classroom. Please add one!'));
       process.exit(1);
     }
 

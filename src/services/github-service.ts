@@ -1,6 +1,9 @@
 import axios from 'axios';
 import { GITHUB_API_URL, GITHUB_LOGIN } from '../config/config.js';
 import type { IPlatform } from '../config/interfaces/platform.js';
+import type { IRepoFile } from '../config/interfaces/repository-files.js';
+import type { IRepository } from '../config/interfaces/repository.js';
+import type { IFileChange } from '../config/interfaces/files.js';
 import type { IService } from '../config/interfaces/service.js';
 
 export class GitHubService implements IService {
@@ -125,7 +128,7 @@ export class GitHubService implements IService {
     return res.data.html_url;
   }
 
-  async loadTemplateRepos(platform: IPlatform) {
+  async loadTemplateRepos(platform: IPlatform): Promise<IRepository[]> {
     const res = await axios.get(`${GITHUB_API_URL}/orgs/${platform.owner}/repos`, {
       headers: {
         Authorization: `Bearer ${platform.token}`,
@@ -134,20 +137,27 @@ export class GitHubService implements IService {
     });
     return res.data
       .filter((repo: { is_template: boolean }) => repo.is_template)
-      .map((repo: { name: string; owner: { login: string }; is_template: boolean }) => ({
-        name: repo.name,
-        owner: repo.owner.login,
-        isTemplate: repo.is_template,
-      }));
+      .map(
+        (repo: { id: number; name: string; owner: { login: string }; is_template: boolean }) => ({
+          id: repo.id,
+          name: repo.name,
+          owner: repo.owner.login,
+          isTemplate: repo.is_template,
+        }),
+      );
   }
 
-  private contentsUrl(platform: IPlatform, repoName: string, path = '') {
+  private contentsUrl(repo: IRepository, path = '') {
     const cleanPath = path.replace(/^\/+/, '').split('/').map(encodeURIComponent).join('/');
-    return `${GITHUB_API_URL}/repos/${platform.owner}/${repoName}/contents/${cleanPath}`;
+    return `${GITHUB_API_URL}/repos/${repo.owner}/${repo.name}/contents/${cleanPath}`;
   }
 
-  async listAllContestOfRepo(platform: IPlatform, repoName: string, path = '') {
-    const res = await axios.get(this.contentsUrl(platform, repoName, path), {
+  async listAllContestOfRepo(
+    platform: IPlatform,
+    repo: IRepository,
+    path = '',
+  ): Promise<IRepoFile[]> {
+    const res = await axios.get(this.contentsUrl(repo, path), {
       headers: {
         Authorization: `Bearer ${platform.token}`,
         Accept: 'application/vnd.github+json',
@@ -156,8 +166,8 @@ export class GitHubService implements IService {
     return res.data;
   }
 
-  async getFileContent(platform: IPlatform, repoName: string, path: string): Promise<string> {
-    const res = await axios.get(this.contentsUrl(platform, repoName, path), {
+  async getFileContent(platform: IPlatform, repo: IRepository, path: string): Promise<string> {
+    const res = await axios.get(this.contentsUrl(repo, path), {
       headers: {
         Authorization: `Bearer ${platform.token}`,
         Accept: 'application/vnd.github+json',
@@ -166,20 +176,13 @@ export class GitHubService implements IService {
     return Buffer.from(res.data.content ?? '', 'base64').toString('utf-8');
   }
 
-  async updateFileContent(
-    platform: IPlatform,
-    repoName: string,
-    path: string,
-    message: string,
-    content: string,
-    sha?: string,
-  ) {
+  async updateFileContent(platform: IPlatform, repo: IRepository, file: IFileChange) {
     await axios.put(
-      this.contentsUrl(platform, repoName, path),
+      this.contentsUrl(repo, file.path),
       {
-        message: message,
-        content: content,
-        sha: sha,
+        message: file.message,
+        content: file.content,
+        sha: file.sha,
       },
       {
         headers: {
@@ -192,12 +195,12 @@ export class GitHubService implements IService {
 
   async deleteFile(
     platform: IPlatform,
-    repoName: string,
+    repo: IRepository,
     path: string,
     message: string,
     sha: string,
   ) {
-    await axios.delete(this.contentsUrl(platform, repoName, path), {
+    await axios.delete(this.contentsUrl(repo, path), {
       headers: {
         Authorization: `Bearer ${platform.token}`,
         Accept: 'application/vnd.github+json',
@@ -212,12 +215,11 @@ export class GitHubService implements IService {
   //-------------- Student Repository Menu ------------------
   async createRepoFromTemplate(
     platform: IPlatform,
-    templateRepoOwner: string,
-    templateRepo: string,
+    template: IRepository,
     nameOfNewRepo: string,
-  ) {
-    await axios.post(
-      `${GITHUB_API_URL}/repos/${templateRepoOwner}/${templateRepo}/generate`,
+  ): Promise<IRepository> {
+    const res = await axios.post(
+      `${GITHUB_API_URL}/repos/${template.owner}/${template.name}/generate`,
       { owner: platform.owner, name: nameOfNewRepo, private: true },
       {
         headers: {
@@ -226,11 +228,17 @@ export class GitHubService implements IService {
         },
       },
     );
+    return {
+      id: res.data.id,
+      name: res.data.name,
+      owner: res.data.owner.login,
+      isTemplate: res.data.is_template ?? false,
+    };
   }
 
-  private async getReferenceOfCreatedRepo(platform: IPlatform, repoName: string) {
+  private async getReferenceOfCreatedRepo(platform: IPlatform, repo: IRepository) {
     const res = await axios.get(
-      `${GITHUB_API_URL}/repos/${platform.owner}/${repoName}/git/ref/heads/main`,
+      `${GITHUB_API_URL}/repos/${repo.owner}/${repo.name}/git/ref/heads/main`,
       {
         headers: {
           Authorization: `Bearer ${platform.token}`,
@@ -241,11 +249,11 @@ export class GitHubService implements IService {
     return res.data;
   }
 
-  async createFeedbackBranch(platform: IPlatform, repoName: string) {
-    const refOfRepo = await this.getReferenceOfCreatedRepo(platform, repoName);
+  async createFeedbackBranch(platform: IPlatform, repo: IRepository) {
+    const refOfRepo = await this.getReferenceOfCreatedRepo(platform, repo);
 
     await axios.post(
-      `${GITHUB_API_URL}/repos/${platform.owner}/${repoName}/git/refs`,
+      `${GITHUB_API_URL}/repos/${repo.owner}/${repo.name}/git/refs`,
       {
         ref: 'refs/heads/feedback',
         sha: refOfRepo.object.sha,
@@ -259,9 +267,9 @@ export class GitHubService implements IService {
     );
   }
 
-  async addStudentToRepo(platform: IPlatform, repoName: string, userName: string) {
+  async addStudentToRepo(platform: IPlatform, repo: IRepository, userName: string) {
     await axios.put(
-      `${GITHUB_API_URL}/repos/${platform.owner}/${repoName}/collaborators/${userName}`,
+      `${GITHUB_API_URL}/repos/${repo.owner}/${repo.name}/collaborators/${userName}`,
       {
         username: userName,
         permission: 'push',
@@ -275,9 +283,7 @@ export class GitHubService implements IService {
     );
   }
 
-  async loadStudentRepos(
-    platform: IPlatform,
-  ): Promise<{ name: string; owner: string; isTemplate: boolean }[]> {
+  async loadStudentRepos(platform: IPlatform): Promise<IRepository[]> {
     const res = await axios.get(`${GITHUB_API_URL}/orgs/${platform.owner}/repos`, {
       headers: {
         Authorization: `Bearer ${platform.token}`,
@@ -286,16 +292,19 @@ export class GitHubService implements IService {
     });
     return res.data
       .filter((repo: { is_template: boolean }) => !repo.is_template)
-      .map((repo: { name: string; owner: { login: string }; is_template: boolean }) => ({
-        name: repo.name,
-        owner: repo.owner.login,
-        isTemplate: repo.is_template,
-      }));
+      .map(
+        (repo: { id: number; name: string; owner: { login: string }; is_template: boolean }) => ({
+          id: repo.id,
+          name: repo.name,
+          owner: repo.owner.login,
+          isTemplate: repo.is_template,
+        }),
+      );
   }
 
-  async createNewPullRequest(platform: IPlatform, repoName: string) {
+  async createNewPullRequest(platform: IPlatform, repo: IRepository) {
     const res = await axios.post(
-      `${GITHUB_API_URL}/repos/${platform.owner}/${repoName}/pulls`,
+      `${GITHUB_API_URL}/repos/${repo.owner}/${repo.name}/pulls`,
       {
         title: 'feedback-pull-request',
         body: '**Please do not merge or commit on this pull request**',

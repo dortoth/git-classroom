@@ -1,4 +1,5 @@
 import type { IPlatform } from '../config/interfaces/platform.js';
+import type { IRepository } from '../config/interfaces/repository.js';
 import type { IService } from '../config/interfaces/service.js';
 import type { GitHubService } from '../services/github-service.js';
 import type { GitLabService } from '../services/gitlab-service.js';
@@ -60,7 +61,7 @@ export class StudentRepositoryMenu {
       const res = await service.listOrgaMembers(platform);
 
       if (res === null || res.length === 0) {
-        console.log('Sorry, there are no members in your organisation.');
+        console.log(util.colors.red('Sorry, there are no members in your organisation.'));
         await this.returnOrExit(platform, service);
         return;
       }
@@ -88,15 +89,31 @@ export class StudentRepositoryMenu {
       if (mode === 'individual') {
         for (const userName of students) {
           const repoName = `${baseName}-${userName}`;
-          await this.createRepoFromTemplateWithFeedback(platform, service, template, repoName);
-          await service.addStudentToRepo(platform, repoName, userName);
-          console.log(`The repository ${repoName} for ${userName} was successfully created.`);
+          const repo = await this.createRepoFromTemplateWithFeedback(
+            platform,
+            service,
+            template,
+            repoName,
+          );
+          await service.addStudentToRepo(platform, repo, userName);
+          console.log(
+            util.colors.green(
+              `The repository ${repoName} for ${userName} was successfully created.`,
+            ),
+          );
         }
       } else {
-        await this.createRepoFromTemplateWithFeedback(platform, service, template, baseName);
+        const repo = await this.createRepoFromTemplateWithFeedback(
+          platform,
+          service,
+          template,
+          baseName,
+        );
         for (const userName of students) {
-          await service.addStudentToRepo(platform, baseName, userName);
-          console.log(`${userName} was added to the group repository ${baseName}.`);
+          await service.addStudentToRepo(platform, repo, userName);
+          console.log(
+            util.colors.green(`${userName} was added to the group repository ${baseName}.`),
+          );
         }
       }
     } catch (error) {
@@ -109,7 +126,7 @@ export class StudentRepositoryMenu {
   private async askForTemplateAndName(
     platform: IPlatform,
     service: IService,
-  ): Promise<{ template: { owner: string; repo: string }; baseName: string } | null> {
+  ): Promise<{ template: IRepository; baseName: string } | null> {
     console.clear();
     let data;
 
@@ -122,7 +139,7 @@ export class StudentRepositoryMenu {
     }
 
     const allTemplates = await util.inquirer.prompt<{
-      templateRepo: { owner: string; repo: string };
+      templateRepo: IRepository;
     }>(
       iP.list(
         'templateRepo',
@@ -131,7 +148,7 @@ export class StudentRepositoryMenu {
           .filter((repo) => repo.isTemplate)
           .map((repo) => ({
             name: repo.name,
-            value: { owner: repo.owner, repo: repo.name },
+            value: repo,
           })),
       ),
     );
@@ -152,17 +169,18 @@ export class StudentRepositoryMenu {
   private async createRepoFromTemplateWithFeedback(
     platform: IPlatform,
     service: IService,
-    template: { owner: string; repo: string },
+    template: IRepository,
     repoName: string,
-  ): Promise<void> {
+  ): Promise<IRepository> {
     try {
       util.spinner.start(`Creating repository ${repoName}...`);
-      await service.createRepoFromTemplate(platform, template.owner, template.repo, repoName);
+      const repo = await service.createRepoFromTemplate(platform, template, repoName);
 
       await this.utils.wait(3000);
 
-      await service.createFeedbackBranch(platform, repoName);
+      await service.createFeedbackBranch(platform, repo);
       util.spinner.succeed(`Finished creating the repository ${repoName}.`);
+      return repo;
     } catch (error) {
       util.spinner.fail(`Failed to create the repository ${repoName}.`);
       if (util.isAxiosError(error)) {
@@ -210,32 +228,36 @@ export class StudentRepositoryMenu {
     }
 
     if (data.length === 0) {
-      console.log('Sorry, there are no student repositories yet.');
+      console.log(util.colors.red('Sorry, there are no student repositories yet.'));
       await this.returnOrExit(platform, service);
       return;
     }
 
-    const { repos } = await util.inquirer.prompt<{ repos: string[] }>(
+    const { repos } = await util.inquirer.prompt<{ repos: IRepository[] }>(
       iP.checkbox(
         'repos',
         'Please select the repositories for the pull request (you can select more than one)',
-        data,
+        data.map((repo) => ({ name: repo.name, value: repo })),
       ),
     );
 
     for (const repo of repos) {
       try {
         await service.createNewPullRequest(platform, repo);
-        console.log('The pull request for ' + repo + ' was successfully created.');
+        console.log(
+          util.colors.green('The pull request for ' + repo.name + ' was successfully created.'),
+        );
       } catch (error) {
         if (util.isAxiosError(error) && error.response?.status === 422) {
           console.log(
-            'Sorry, there are no new commits on the main branch of ' +
-              repo +
-              ' yet - please wait until there are some.',
+            util.colors.red(
+              'Sorry, there are no new commits on the main branch of ' +
+                repo.name +
+                ' yet - please wait until there are some.',
+            ),
           );
         } else {
-          console.log('Creating the pull request for ' + repo + ' failed.');
+          console.log(util.colors.red('Creating the pull request for ' + repo.name + ' failed.'));
           this.utils.logError(error);
         }
       }

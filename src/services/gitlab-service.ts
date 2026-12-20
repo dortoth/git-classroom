@@ -1,7 +1,10 @@
 import axios from 'axios';
-import { GITHUB_API_URL, GITLAB_API_URL, GITLAB_LOGIN } from '../config/config.js';
+import { GITLAB_API_URL, GITLAB_LOGIN } from '../config/config.js';
 import type { IService } from '../config/interfaces/service.js';
 import type { IPlatform } from '../config/interfaces/platform.js';
+import type { IRepoFile } from '../config/interfaces/repository-files.js';
+import type { IRepository } from '../config/interfaces/repository.js';
+import type { IFileChange } from '../config/interfaces/files.js';
 
 export class GitLabService implements IService {
   //-------------- GitLab Login --------------------
@@ -154,9 +157,7 @@ export class GitLabService implements IService {
     return res.data.web_url;
   }
 
-  async loadTemplateRepos(
-    platform: IPlatform,
-  ): Promise<{ name: string; owner: string; isTemplate: boolean }[]> {
+  async loadTemplateRepos(platform: IPlatform): Promise<IRepository[]> {
     const subGroupId = await this.getOrCreateTemplateSubGroup(platform);
 
     const res = await axios.get(`${GITLAB_API_URL}/groups/${subGroupId}/projects?per_page=100`, {
@@ -165,7 +166,8 @@ export class GitLabService implements IService {
       },
     });
 
-    return res.data.map((repo: { name: string; namespace: { full_path: string } }) => ({
+    return res.data.map((repo: { id: number; name: string; namespace: { full_path: string } }) => ({
+      id: repo.id,
       name: repo.name,
       owner: repo.namespace.full_path,
       isTemplate: true,
@@ -174,73 +176,119 @@ export class GitLabService implements IService {
 
   async listAllContestOfRepo(
     platform: IPlatform,
-    repoName: string,
-    path?: string,
-  ): Promise<{ name: string; path: string; type: 'file' | 'dir'; sha?: string }[]> {
-    const res = await axios.get(`${GITLAB_API_URL}/projects/${platform.id}/${repoName}/tree`, {
+    repo: IRepository,
+    path = '',
+  ): Promise<IRepoFile[]> {
+    const res = await axios.get(`${GITLAB_API_URL}/projects/${repo.id}/repository/tree`, {
       headers: {
         Authorization: `Bearer ${platform.token}`,
       },
+      params: { path, per_page: 100 },
     });
-    return res.data;
+
+    return res.data.map((file: { id: string; name: string; path: string; type: string }) => ({
+      name: file.name,
+      path: file.path,
+      type: file.type === 'blob' ? 'file' : 'dir',
+      sha: file.id,
+    }));
   }
 
-  getFileContent(platform: IPlatform, repoName: string, path: string): Promise<string> {
-    throw new Error('Method not implemented.');
+  async getFileContent(platform: IPlatform, repo: IRepository, path: string): Promise<string> {
+    const res = await axios.get(`${GITLAB_API_URL}/projects/${repo.id}/repository/files/${path}`, {
+      headers: {
+        Authorization: `Bearer ${platform.token}`,
+      },
+      params: { ref: 'HEAD' },
+    });
+    return Buffer.from(res.data.content ?? '', 'base64').toString('utf-8');
   }
 
-  updateFileContent(
+  async updateFileContent(
     platform: IPlatform,
-    repoName: string,
+    repo: IRepository,
+    file: IFileChange,
+    isUpdate?: boolean,
+  ): Promise<void> {
+    if (isUpdate) {
+      await axios.put(
+        `${GITLAB_API_URL}/projects/${repo.id}/repository/files/${file.path}`,
+        {
+          branch: 'main',
+          commit_message: file.message,
+          content: file.content,
+          encoding: 'base64',
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${platform.token}`,
+          },
+        },
+      );
+    } else {
+      await axios.post(
+        `${GITLAB_API_URL}/projects/${repo.id}/repository/files/${file.path}`,
+        {
+          branch: 'main',
+          commit_message: file.message,
+          content: file.content,
+          encoding: 'base64',
+        },
+        {
+          headers: {
+            Authorization: `Bearer ${platform.token}`,
+          },
+        },
+      );
+    }
+  }
+
+  async deleteFile(
+    platform: IPlatform,
+    repo: IRepository,
     path: string,
     message: string,
-    content: string,
     sha?: string,
   ): Promise<void> {
-    throw new Error('Method not implemented.');
-  }
-
-  deleteFile(
-    platform: IPlatform,
-    repoName: string,
-    path: string,
-    message: string,
-    sha?: string,
-  ): Promise<void> {
-    throw new Error('Method not implemented.');
+    await axios.delete(`${GITLAB_API_URL}/projects/${repo.id}/repository/files/${path}`, {
+      headers: {
+        Authorization: `Bearer ${platform.token}`,
+      },
+      data: {
+        branch: 'main',
+        commit_message: message,
+      },
+    });
   }
 
   createRepoFromTemplate(
     platform: IPlatform,
-    templateRepoOwner: string,
-    templateRepo: string,
+    template: IRepository,
     nameOfNewRepo: string,
-  ): Promise<void> {
+  ): Promise<IRepository> {
     throw new Error('Method not implemented.');
   }
 
-  createFeedbackBranch(platform: IPlatform, repoName: string): Promise<void> {
+  createFeedbackBranch(platform: IPlatform, repo: IRepository): Promise<void> {
     throw new Error('Method not implemented.');
   }
 
   addStudentToRepo(
     platform: IPlatform,
-    repoName: string,
+    repo: IRepository,
     userName: string,
     role?: 'member' | 'admin',
   ): Promise<void> {
     throw new Error('Method not implemented.');
   }
 
-  async loadStudentRepos(
-    platform: IPlatform,
-  ): Promise<{ name: string; owner: string; isTemplate: boolean }[]> {
+  async loadStudentRepos(platform: IPlatform): Promise<IRepository[]> {
     const studentRepos = await axios.get(``);
     //TODO
     return [];
   }
 
-  createNewPullRequest(platform: IPlatform, repoName: string): Promise<number> {
+  createNewPullRequest(platform: IPlatform, repo: IRepository): Promise<number> {
     throw new Error('Method not implemented.');
   }
 }
