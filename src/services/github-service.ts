@@ -115,6 +115,7 @@ export class GitHubService implements IService {
       `${GITHUB_API_URL}/orgs/${platform.owner}/repos`,
       {
         name: repoName,
+        private: true,
         is_template: true,
         auto_init: withReadme,
       },

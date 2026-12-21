@@ -54,7 +54,7 @@ export class GitLabService implements IService {
   async listOrgaMembers(
     platform: IPlatform,
   ): Promise<{ name: string; userId?: number; role: string }[]> {
-    const res = await axios.get(`${GITLAB_API_URL}/groups/${platform.owner}/members`, {
+    const res = await axios.get(`${GITLAB_API_URL}/groups/${platform.id}/members`, {
       headers: {
         Authorization: `Bearer ${platform.token}`,
       },
@@ -72,7 +72,7 @@ export class GitLabService implements IService {
   async listOrgaAdmins(
     platform: IPlatform,
   ): Promise<{ name: string; userId?: number; role: string }[]> {
-    const res = await axios.get(`${GITLAB_API_URL}/groups/${platform.owner}/members`, {
+    const res = await axios.get(`${GITLAB_API_URL}/groups/${platform.id}/members`, {
       headers: {
         Authorization: `Bearer ${platform.token}`,
       },
@@ -93,7 +93,7 @@ export class GitLabService implements IService {
     role: 50 | 40 | 30 | 10,
   ): Promise<void> {
     await axios.post(
-      `${GITLAB_API_URL}/groups/${platform.owner}/invitations`,
+      `${GITLAB_API_URL}/groups/${platform.id}/invitations`,
       {
         email: email,
         access_level: role,
@@ -107,7 +107,7 @@ export class GitLabService implements IService {
   }
 
   async removeUserFromOrg(platform: IPlatform, userId: string | number): Promise<void> {
-    await axios.delete(`${GITLAB_API_URL}/groups/${platform.owner}/members/${userId}`, {
+    await axios.delete(`${GITLAB_API_URL}/groups/${platform.id}/members/${userId}`, {
       headers: {
         Authorization: `Bearer ${platform.token}`,
       },
