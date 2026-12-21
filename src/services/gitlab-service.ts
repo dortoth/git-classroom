@@ -200,12 +200,15 @@ export class GitLabService implements IService {
   }
 
   async getFileContent(platform: IPlatform, repo: IRepository, path: string): Promise<string> {
-    const res = await axios.get(`${GITLAB_API_URL}/projects/${repo.id}/repository/files/${path}`, {
-      headers: {
-        Authorization: `Bearer ${platform.token}`,
+    const res = await axios.get(
+      `${GITLAB_API_URL}/projects/${repo.id}/repository/files/${encodeURIComponent(path)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+        },
+        params: { ref: 'HEAD' },
       },
-      params: { ref: 'HEAD' },
-    });
+    );
     return Buffer.from(res.data.content ?? '', 'base64').toString('utf-8');
   }
 
@@ -217,7 +220,7 @@ export class GitLabService implements IService {
   ): Promise<void> {
     if (isUpdate) {
       await axios.put(
-        `${GITLAB_API_URL}/projects/${repo.id}/repository/files/${file.path}`,
+        `${GITLAB_API_URL}/projects/${repo.id}/repository/files/${encodeURIComponent(file.path)}`,
         {
           branch: 'main',
           commit_message: file.message,
@@ -232,7 +235,7 @@ export class GitLabService implements IService {
       );
     } else {
       await axios.post(
-        `${GITLAB_API_URL}/projects/${repo.id}/repository/files/${file.path}`,
+        `${GITLAB_API_URL}/projects/${repo.id}/repository/files/${encodeURIComponent(file.path)}`,
         {
           branch: 'main',
           commit_message: file.message,
@@ -255,15 +258,18 @@ export class GitLabService implements IService {
     message: string,
     sha?: string,
   ): Promise<void> {
-    await axios.delete(`${GITLAB_API_URL}/projects/${repo.id}/repository/files/${path}`, {
-      headers: {
-        Authorization: `Bearer ${platform.token}`,
+    await axios.delete(
+      `${GITLAB_API_URL}/projects/${repo.id}/repository/files/${encodeURIComponent(path)}`,
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+        },
+        data: {
+          branch: 'main',
+          commit_message: message,
+        },
       },
-      data: {
-        branch: 'main',
-        commit_message: message,
-      },
-    });
+    );
   }
 
   async createRepoFromTemplate(
