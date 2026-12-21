@@ -78,7 +78,7 @@ export class ManageMembersMenu {
     const roles =
       platform.provider === 'GitLab'
         ? [
-            { name: 'Student', value: '30' },
+            { name: 'Student', value: '10' },
             { name: 'Co Teacher', value: '40' },
             { name: 'Main Teacher (Admin)', value: '50' },
           ]

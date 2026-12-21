@@ -5,6 +5,7 @@ import type { IPlatform } from '../config/interfaces/platform.js';
 import type { IRepoFile } from '../config/interfaces/repository-files.js';
 import type { IRepository } from '../config/interfaces/repository.js';
 import type { IFileChange } from '../config/interfaces/files.js';
+import { access } from 'node:fs';
 
 export class GitLabService implements IService {
   //-------------- GitLab Login --------------------
@@ -60,7 +61,7 @@ export class GitLabService implements IService {
     });
 
     return res.data
-      .filter((mem: { access_level: number }) => mem.access_level === 30)
+      .filter((mem: { access_level: number }) => mem.access_level === 10 || mem.access_level === 30)
       .map((mem: { username: string; id: number }) => ({
         name: mem.username,
         userId: mem.id,
@@ -86,7 +87,11 @@ export class GitLabService implements IService {
       }));
   }
 
-  async createNewInvitation(platform: IPlatform, email: string, role: 50 | 40 | 30): Promise<void> {
+  async createNewInvitation(
+    platform: IPlatform,
+    email: string,
+    role: 50 | 40 | 30 | 10,
+  ): Promise<void> {
     await axios.post(
       `${GITLAB_API_URL}/groups/${platform.owner}/invitations`,
       {
@@ -261,34 +266,138 @@ export class GitLabService implements IService {
     });
   }
 
-  createRepoFromTemplate(
+  async createRepoFromTemplate(
     platform: IPlatform,
     template: IRepository,
     nameOfNewRepo: string,
   ): Promise<IRepository> {
-    throw new Error('Method not implemented.');
+    const res = await axios.post(
+      `${GITLAB_API_URL}/projects/${template.id}/fork`,
+      {
+        name: nameOfNewRepo,
+        path: nameOfNewRepo,
+        namespace_id: platform.id,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+        },
+      },
+    );
+
+    return {
+      id: res.data.id,
+      name: res.data.name,
+      owner: res.data.namespace.full_path,
+      isTemplate: false,
+    };
   }
 
-  createFeedbackBranch(platform: IPlatform, repo: IRepository): Promise<void> {
-    throw new Error('Method not implemented.');
+  async createFeedbackBranch(platform: IPlatform, repo: IRepository): Promise<void> {
+    await axios.delete(`${GITLAB_API_URL}/projects/${repo.id}/protected_branches/main`, {
+      headers: {
+        Authorization: `Bearer ${platform.token}`,
+      },
+      validateStatus: (status) => status === 204 || status === 404,
+    });
+
+    await axios.post(
+      `${GITLAB_API_URL}/projects/${repo.id}/protected_branches`,
+      {
+        name: 'main',
+        push_access_level: 30,
+        merge_access_level: 30,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+        },
+      },
+    );
+
+    await axios.post(
+      `${GITLAB_API_URL}/projects/${repo.id}/repository/branches`,
+      {
+        branch: 'feedback',
+        ref: 'main',
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+        },
+      },
+    );
+
+    await axios.post(
+      `${GITLAB_API_URL}/projects/${repo.id}/protected_branches`,
+      {
+        name: 'feedback',
+        push_access_level: 40,
+        merge_access_level: 40,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+        },
+      },
+    );
   }
 
-  addStudentToRepo(
+  async addStudentToRepo(
     platform: IPlatform,
     repo: IRepository,
     userName: string,
     role?: 'member' | 'admin',
   ): Promise<void> {
-    throw new Error('Method not implemented.');
+    await axios.post(
+      `${GITLAB_API_URL}/projects/${repo.id}/members`,
+      {
+        username: userName,
+        access_level: 30,
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+        },
+      },
+    );
   }
 
   async loadStudentRepos(platform: IPlatform): Promise<IRepository[]> {
-    const studentRepos = await axios.get(``);
-    //TODO
-    return [];
+    const studentRepos = await axios.get(
+      `${GITLAB_API_URL}/groups/${platform.id}/projects?per_page=30`,
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+        },
+      },
+    );
+
+    return studentRepos.data.map(
+      (repo: { id: number; name: string; namespace: { full_path: string } }) => ({
+        id: repo.id,
+        name: repo.name,
+        owner: repo.namespace.full_path,
+        isTemplate: false,
+      }),
+    );
   }
 
-  createNewPullRequest(platform: IPlatform, repo: IRepository): Promise<number> {
-    throw new Error('Method not implemented.');
+  async createNewPullRequest(platform: IPlatform, repo: IRepository): Promise<number> {
+    const res = await axios.post(
+      `${GITLAB_API_URL}/projects/${repo.id}/merge_requests`,
+      {
+        title: 'feedback-pull-request',
+        description: '**Please do not merge or commit on this pull request**',
+        source_branch: 'main',
+        target_branch: 'feedback',
+      },
+      {
+        headers: {
+          Authorization: `Bearer ${platform.token}`,
+        },
+      },
+    );
+    return res.status;
   }
 }

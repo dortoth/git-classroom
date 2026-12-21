@@ -3,7 +3,7 @@ import type { IRepoFile } from './repository-files.js';
 import type { IRepository } from './repository.js';
 import type { IFileChange } from './files.js';
 
-type Role = 'member' | 'admin' | 30 | 40 | 50;
+type Role = 'member' | 'admin' | 10 | 30 | 40 | 50;
 
 export interface IService {
   loadOrganization(token: string): Promise<{ name: string; id?: number; url: string }[]>;

@@ -176,9 +176,20 @@ export class StudentRepositoryMenu {
       util.spinner.start(`Creating repository ${repoName}...`);
       const repo = await service.createRepoFromTemplate(platform, template, repoName);
 
-      await this.utils.wait(3000);
+      util.spinner.info('The template is being copied, this can take up to a minute.');
+      util.spinner.start(`Waiting until ${repoName} is ready...`);
 
-      await service.createFeedbackBranch(platform, repo);
+      const waitTime = platform.provider === 'GitLab' ? 30000 : 3000;
+      await this.utils.wait(waitTime);
+
+      try {
+        await service.createFeedbackBranch(platform, repo);
+      } catch {
+        util.spinner.text = `Repository ${repoName} is not ready yet, trying again...`;
+        await this.utils.wait(waitTime);
+        await service.createFeedbackBranch(platform, repo);
+      }
+
       util.spinner.succeed(`Finished creating the repository ${repoName}.`);
       return repo;
     } catch (error) {

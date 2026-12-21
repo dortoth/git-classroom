@@ -302,7 +302,7 @@ export class GitHubService implements IService {
       );
   }
 
-  async createNewPullRequest(platform: IPlatform, repo: IRepository) {
+  async createNewPullRequest(platform: IPlatform, repo: IRepository): Promise<number> {
     const res = await axios.post(
       `${GITHUB_API_URL}/repos/${repo.owner}/${repo.name}/pulls`,
       {
