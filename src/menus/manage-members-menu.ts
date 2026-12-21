@@ -51,18 +51,16 @@ export class ManageMembersMenu {
       const member = await service.listOrgaMembers(platform);
       const admin = await service.listOrgaAdmins(platform);
       console.clear();
-      const table = new util.Table();
-      table.addColumn('Username');
-      table.addColumn('Role');
-      member.forEach((m) => table.addRow([m.name, 'Student']));
+      const table = new util.Table({ head: ['Username', 'Role'], style: { head: ['magenta'] } });
+      member.forEach((m) => table.push([m.name, 'Student']));
       admin.forEach((a) => {
         if (platform.provider === 'GitHub') {
-          table.addRow([a.name, 'Teacher']);
+          table.push([a.name, 'Teacher']);
         } else {
-          table.addRow([a.name, a.role === 'co-teacher' ? 'Co Teacher' : 'Main Teacher (Admin)']);
+          table.push([a.name, a.role === 'co-teacher' ? 'Co Teacher' : 'Main Teacher (Admin)']);
         }
       });
-      console.log(table.render());
+      console.log(table.toString());
       console.log('\n');
     } catch (error) {
       this.utils.logError(error);
@@ -137,7 +135,9 @@ export class ManageMembersMenu {
       return;
     }
 
-    const { deleteUsers } = await util.inquirer.prompt<{ deleteUsers: { name: string; userId?: number; role: string }[] }>(
+    const { deleteUsers } = await util.inquirer.prompt<{
+      deleteUsers: { name: string; userId?: number; role: string }[];
+    }>(
       iP.checkbox(
         'deleteUsers',
         'Please select the user(s) you want to remove. (Space = select, Enter = confirm)',

@@ -5,7 +5,7 @@ export { default as colors } from 'picocolors';
 import { default as cfonts } from 'cfonts';
 import inquirer from 'inquirer';
 import * as iP from './inquirer-methodes.js';
-export { Table } from 'cmd-table';
+export { default as Table } from 'cli-table3';
 export { execa } from 'execa';
 export { isAxiosError } from 'axios';
 
@@ -31,9 +31,7 @@ export class Utils {
       console.error(error.stack ?? error.message);
 
       if (error.response) {
-        console.error(
-          `HTTP ${error.response.status} ${error.response.statusText}`,
-        );
+        console.error(`HTTP ${error.response.status} ${error.response.statusText}`);
         console.error('Response data:');
         console.dir(error.response.data, { depth: null });
       }
