@@ -1,5 +1,4 @@
 import type { IPlatform } from '../config/interfaces/platform.js';
-
 import * as iP from '../utils/inquirer-methodes.js';
 import * as util from '../utils/utils.js';
 import type { ManageMembersMenu } from './manage-members-menu.js';

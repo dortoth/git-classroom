@@ -5,7 +5,6 @@ import type { IPlatform } from '../config/interfaces/platform.js';
 import type { IRepoFile } from '../config/interfaces/repository-files.js';
 import type { IRepository } from '../config/interfaces/repository.js';
 import type { IFileChange } from '../config/interfaces/files.js';
-import { access } from 'node:fs';
 
 export class GitLabService implements IService {
   //-------------- GitLab Login --------------------

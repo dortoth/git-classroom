@@ -4,16 +4,12 @@ import type { IPlatform } from '../config/interfaces/platform.js';
 import type { IFileChange } from '../config/interfaces/files.js';
 import type { IRepository } from '../config/interfaces/repository.js';
 import type { MainMenu } from './main-menu.js';
-import type { GitHubService } from '../services/github-service.js';
 import type { IService } from '../config/interfaces/service.js';
 
 export class TemplateRepositoryMenu {
   private mainMenu!: MainMenu;
 
-  constructor(
-    private readonly hubService: GitHubService,
-    private readonly util: util.Utils,
-  ) {}
+  constructor(private readonly util: util.Utils) {}
 
   setMainMenu(menu: MainMenu) {
     this.mainMenu = menu;

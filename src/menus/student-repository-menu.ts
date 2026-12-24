@@ -1,21 +1,14 @@
 import type { IPlatform } from '../config/interfaces/platform.js';
 import type { IRepository } from '../config/interfaces/repository.js';
 import type { IService } from '../config/interfaces/service.js';
-import type { GitHubService } from '../services/github-service.js';
-import type { GitLabService } from '../services/gitlab-service.js';
 import * as iP from '../utils/inquirer-methodes.js';
 import * as util from '../utils/utils.js';
 import type { MainMenu } from './main-menu.js';
-import type { ManageMembersMenu } from './manage-members-menu.js';
 
 export class StudentRepositoryMenu {
   private mainMenu!: MainMenu;
 
-  constructor(
-    private readonly utils: util.Utils,
-    private readonly hubService: GitHubService,
-    private readonly labService: GitLabService,
-  ) {}
+  constructor(private readonly utils: util.Utils) {}
 
   setMainMenu(menu: MainMenu) {
     this.mainMenu = menu;
